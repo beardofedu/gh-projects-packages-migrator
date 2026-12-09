@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Migrate Packages · Projects &amp; Packages Migrator</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <a class="brand" href="index.html">Projects &amp; Packages Migrator</a>
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="getting-started.html">Install &amp; authenticate</a></li>
+      <li><a href="projects.html">Migrate Projects v2</a></li>
+      <li><a href="packages.html" aria-current="page">Migrate Packages</a></li>
+      <li><a href="reference.html">Command reference</a></li>
+      <li><a href="safety.html">Safety, limits &amp; cutover</a></li>
+    </ul>
+    <ul class="external">
+      <li><a href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+    <h1>Migrate Packages</h1>
+    <p class="lead">Copy container, npm, Maven, NuGet, and RubyGems packages from a source organization to a target organization.</p>
+
+    <div class="callout">
+      <p>GitHub has no cross-enterprise "transfer package" API, so the tool <strong>downloads and republishes</strong> each version. It works with <strong>organization-owned</strong> packages only, so <code>--source-owner</code> and <code>--target-owner</code> must be organization logins. Run it once per source/target organization pair, usually one package type at a time.</p>
+    </div>
+
+    <h2>Before you start</h2>
+    <ul class="checklist">
+      <li>Your tokens have <code>read:packages</code> (source) and <code>write:packages</code> (target). See <a href="getting-started.html#permissions">token permissions</a>.</li>
+      <li>For containers, <code>skopeo</code> is installed and on <code>PATH</code>.</li>
+      <li>For Maven and other repository-scoped registries, the target repositories already exist.</li>
+      <li>If either side isn't <code>github.com</code>, you know its registry URLs. Ask your enterprise administrator which registry endpoints are enabled.</li>
+      <li>You're using a <strong>new or backed-up</strong> target namespace. The tool doesn't skip or protect existing versions (see <a href="safety.html#overwrite">overwrites</a>).</li>
+    </ul>
+
+    <h2>Step by step</h2>
+    <ol class="steps">
+      <li>
+        <h3 id="dry-run">Dry run a single package</h3>
+        <p>Start with one package of one type:</p>
+<pre><code>gh projects-packages-migrator packages migrate \
+  --source-host github.com --source-owner old-org \
+  --target-host acme.ghe.com --target-owner new-org \
+  --target-registry 'https://containers.acme.ghe.com/{owner}' \
+  --types container --names my-image</code></pre>
+        <p>The dry run lists every package version it would copy, then prints a summary:</p>
+<pre><code>container "my-image" version "sha256:…"
+…
+Plan: 1 package(s), 14 active version(s); source is never modified.
+Migration boundaries: …
+Dry run: no registry downloads or writes performed; artifact and tool validation occurs with --apply.</code></pre>
+        <div class="callout warn">
+          <p><strong>The package dry run only takes inventory.</strong> It lists packages and versions and plans where they go. It does <strong>not</strong> download artifacts, run <code>skopeo</code>, check for collisions on the target, or prove the registry is compatible. Those checks happen during <code>--apply</code>.</p>
+        </div>
+      </li>
+      <li>
+        <h3 id="apply">Apply</h3>
+        <p>Add <code>--apply</code> to the same command. For Maven or NuGet you must also add <code>--allow-incomplete</code> after reviewing the <a href="#fidelity">fidelity limits</a>. Artifacts are downloaded and validated before publishing, and the run ends with <code>Migration completed.</code></p>
+      </li>
+      <li>
+        <h3>Verify, then widen the scope</h3>
+        <p>Pull or install the migrated package from a representative client. Then repeat for more packages: list them in <code>--names</code>, or leave <code>--names</code> off to copy every package of the selected types.</p>
+      </li>
+    </ol>
+
+    <h2 id="selection">Selecting packages</h2>
+    <table>
+      <thead><tr><th>Flag</th><th>Behavior</th></tr></thead>
+      <tbody>
+        <tr><td><code>--types</code></td><td>Comma-separated list from <code>container,npm,maven,nuget,rubygems</code>. Default: all five.</td></tr>
+        <tr><td><code>--names</code></td><td>Comma-separated <strong>exact</strong> package names. If omitted, every package of the selected types is copied. A name that isn't found is an error.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="registries">Registry URLs</h2>
+    <p>The tool infers registry URLs <strong>only when the API host is <code>github.com</code></strong>:</p>
+    <table>
+      <thead><tr><th>Type</th><th>Inferred github.com registry</th></tr></thead>
+      <tbody>
+        <tr><td>container</td><td><code>https://ghcr.io/{owner}</code></td></tr>
+        <tr><td>npm</td><td><code>https://npm.pkg.github.com</code></td></tr>
+        <tr><td>maven</td><td><code>https://maven.pkg.github.com/{owner}/{repository}</code></td></tr>
+        <tr><td>nuget</td><td><code>https://nuget.pkg.github.com/{owner}/index.json</code></td></tr>
+        <tr><td>rubygems</td><td><code>https://rubygems.pkg.github.com/{owner}</code></td></tr>
+      </tbody>
+    </table>
+    <p>For GHE.com and GHES you <strong>must</strong> pass <code>--source-registry</code> and/or <code>--target-registry</code>. The tool doesn't guess enterprise registry layouts. Inferred URLs lowercase the owner; explicit overrides keep your casing.</p>
+
+    <h3>Placeholders</h3>
+    <table>
+      <thead><tr><th>Placeholder</th><th>Replaced with</th></tr></thead>
+      <tbody>
+        <tr><td><code>{owner}</code></td><td>The configured <code>--source-owner</code> or <code>--target-owner</code></td></tr>
+        <tr><td><code>{repository}</code></td><td>The source package's linked repository name, reused under the target owner. If a package has no linked repository, using this placeholder is an error. To rename repositories, write the target repository path literally.</td></tr>
+        <tr><td><code>{type}</code></td><td>The selected package type</td></tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <p>An override applies to <strong>every</strong> selected type, so use one <code>--types</code> value per run when you pass registry URLs.</p>
+    </div>
+
+    <h3>Expected URL shapes</h3>
+    <table>
+      <thead><tr><th>Type</th><th>Override must be</th><th>Example (GHE.com <code>acme</code>)</th></tr></thead>
+      <tbody>
+        <tr><td>container</td><td>URL including the namespace; the package name is appended</td><td><code>https://containers.acme.ghe.com/{owner}</code></td></tr>
+        <tr><td>npm</td><td>Registry root</td><td>Your enterprise's npm registry root</td></tr>
+        <tr><td>maven</td><td>Owner/repository URL, before the group/artifact path</td><td><code>https://MAVEN-HOST/{owner}/{repository}</code></td></tr>
+        <tr><td>nuget</td><td>A <strong>v3 service index</strong> (not a v2 feed or upload URL). Source <code>PackageBaseAddress</code> and target <code>PackagePublish</code> must be on the same origin as the index.</td><td><code>https://NUGET-HOST/{owner}/index.json</code></td></tr>
+        <tr><td>rubygems</td><td>Owner registry root</td><td><code>https://RUBYGEMS-HOST/{owner}</code></td></tr>
+      </tbody>
+    </table>
+    <p>For GHE.com containers the documented registry host is <code>containers.SUBDOMAIN.ghe.com</code>. GHES registry support and subdomain layout depend on the server version. Registry URLs must be HTTPS, and the expanded source and target locations can't be identical. npm is the exception: one registry with different owner scopes is allowed.</p>
+
+    <h3 id="usernames">Registry usernames</h3>
+    <p>Registries authenticate with the <strong>token owner's user login</strong>, not the organization. By default each side runs <code>GET /user</code> with its token to find the login. If your credential can't call that endpoint, pass <code>--source-username</code> / <code>--target-username</code>. Managed-user logins with underscores are supported.</p>
+
+    <h2 id="fidelity">What each type copies</h2>
+    <table>
+      <thead><tr><th>Type</th><th>Copied</th><th>Not copied / limits</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Container</td>
+          <td>All inventoried digests, tags, untagged digests, and multi-platform manifests (<code>skopeo --all --preserve-digests</code>)</td>
+          <td>Requires <code>skopeo</code>. Signatures, OCI referrers, and attestations aren't copied.</td>
+        </tr>
+        <tr>
+          <td>npm</td>
+          <td>All inventoried versions, tarballs, and dist-tags</td>
+          <td><code>@source-owner/name</code> becomes <code>@target-owner/name</code>, so tarballs and integrity hashes change. <code>publishConfig</code> is removed. Dependencies, embedded URLs, provenance, and signatures aren't rewritten or copied.</td>
+        </tr>
+        <tr>
+          <td>Maven</td>
+          <td>Release POMs, primary archive, standard sources/javadoc JARs, merged version metadata, regenerated MD5/SHA-1/SHA-256 sidecars</td>
+          <td><strong>Requires <code>--allow-incomplete</code>.</strong> No arbitrary classifiers, signatures, SHA-512 sidecars, Gradle metadata, or SNAPSHOT/timestamped versions (these are rejected).</td>
+        </tr>
+        <tr>
+          <td>NuGet</td>
+          <td>Original <code>.nupkg</code> bytes for all inventoried versions</td>
+          <td><strong>Requires <code>--allow-incomplete</code>.</strong> Symbols and listed/unlisted state aren't kept. Repository metadata inside the package is unchanged.</td>
+        </tr>
+        <tr>
+          <td>RubyGems</td>
+          <td>Original <code>.gem</code> bytes for every version and platform variant</td>
+          <td>The source must support the compact index (<code>/info/{name}</code>) or, as a fallback, the versions JSON API. The target must accept <code>POST /api/v1/gems</code>. Discovery failures stop the run before anything is published.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>Maven details</h3>
+    <ul>
+      <li>Supported packaging: JAR (including <code>maven-plugin</code> and <code>bundle</code>), POM-only, WAR, EAR, AAR, and ZIP. Non-POM primary artifacts must be ZIP-based.</li>
+      <li>Coordinates are checked against the POM, including dotted artifact IDs. Unresolved property-based coordinates are rejected.</li>
+      <li>Metadata merges with existing target versions and keeps existing <code>latest</code>/<code>release</code> values. Unknown metadata fields are dropped.</li>
+      <li>A 404 for an optional sources/javadoc JAR is treated as "not present".</li>
+    </ul>
+
+    <h3>Not transferable for any type</h3>
+    <p>Package IDs, download counts, original publishers, creation timestamps, visibility, access grants, provenance, repository associations, and client configuration. Packages take on the <strong>target registry's</strong> behavior, so set visibility and access on the target before cutover.</p>
+
+    <div class="pager">
+      <a href="projects.html">← Migrate Projects v2</a>
+      <a href="reference.html">Command reference →</a>
+    </div>
+    <footer>MIT licensed. Not an official GitHub product.</footer>
+  </main>
+</div>
+</body>
+</html>

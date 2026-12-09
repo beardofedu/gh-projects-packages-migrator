@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Safety, limits &amp; cutover · Projects &amp; Packages Migrator</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+    <a class="brand" href="index.html">Projects &amp; Packages Migrator</a>
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="getting-started.html">Install &amp; authenticate</a></li>
+      <li><a href="projects.html">Migrate Projects v2</a></li>
+      <li><a href="packages.html">Migrate Packages</a></li>
+      <li><a href="reference.html">Command reference</a></li>
+      <li><a href="safety.html" aria-current="page">Safety, limits &amp; cutover</a></li>
+    </ul>
+    <ul class="external">
+      <li><a href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+    <h1>Safety, limits &amp; cutover</h1>
+    <p class="lead">What the tool guarantees, what it doesn't, and how to recover when a run fails partway.</p>
+
+    <h2 id="guarantees">Guarantees</h2>
+    <ul>
+      <li><strong>No deletes.</strong> Here, "move" means copy, then a cutover you verify yourself. Cleaning up the source is outside this tool.</li>
+      <li><strong>Dry run by default.</strong> Nothing is written to a target without <code>--apply</code>.</li>
+      <li><strong>Fail loudly.</strong> Errors stop the run with a nonzero exit code. Failed work is never silently skipped.</li>
+      <li><strong>Tokens stay out of arguments.</strong> Tokens come only from environment variables or <code>gh</code>. The GraphQL client doesn't follow redirects and removes the token from API error messages.</li>
+    </ul>
+
+    <h2 id="not-transactional">Not transactional or resumable</h2>
+    <div class="callout danger">
+      <p>An API, registry, permission, or network error can leave <strong>partial data on the target</strong>. Earlier writes are not rolled back. Keep the command output and inspect the target before retrying.</p>
+    </div>
+    <h3>Projects</h3>
+    <ul>
+      <li>Every <code>--apply</code> creates a <strong>new</strong> project. Rerunning creates another one.</li>
+      <li>The new project's URL and ID are printed right after it's created. If printing them fails, the import stops and includes the URL/ID in the error.</li>
+      <li>Delete or reconcile a partial target project manually before you retry.</li>
+      <li>Project mutations are <strong>never retried</strong>, even if a response is lost. Read-only GraphQL queries get up to two retries on rate limits, waiting at most 60 seconds each time. For longer limits, rerun later.</li>
+    </ul>
+    <h3 id="overwrite">Packages</h3>
+    <ul>
+      <li><strong>No skip-existing or no-overwrite protection.</strong> Container tags and npm dist-tags can replace existing target mappings, and Maven PUTs can overwrite artifacts where the registry allows it. Other conflicts fail visibly, and writes that were already accepted stay.</li>
+      <li>Use a fresh target namespace or repository when you can, and back up existing target state before <code>--apply</code>.</li>
+      <li>Rate limits fail <strong>immediately</strong>. Native package HTTP doesn't back off or retry on 403/429 or on uploads. Requests time out after ten minutes. <code>skopeo</code> manages its own transport retries.</li>
+      <li>Download redirects are limited and never carry credentials to another origin. API redirects are rejected.</li>
+      <li>Artifacts are staged locally in a temporary directory that contains a <code>.gitignore</code> excluding its contents, and the directory is removed when the run ends. If the process is force-killed, delete any leftover staging directory. Never force-add its files to git.</li>
+    </ul>
+
+    <h2 id="dry-run-limits">What a dry run can't prove</h2>
+    <p>Projects dry runs check readable identities and references, and package dry runs only take inventory. Neither can prove that write permissions, policies, storage quotas, or every server-version-specific mutation will succeed. Always pilot with a small, private copy.</p>
+
+    <h2 id="versions">Product and version requirements</h2>
+    <ul>
+      <li>Projects v2 and every package registry you use must be enabled and supported on <strong>both</strong> hosts.</li>
+      <li>Older GHES releases may lack fields or mutations the tool needs. API errors are shown as-is, never silently downgraded.</li>
+      <li>Project export needs the GraphQL <code>items(archivedStates:)</code> argument and the <code>ProjectV2FieldCommon.isIssueField</code> field, so archived items and organization issue fields are handled correctly.</li>
+      <li>APIs and registries must use HTTPS. TLS verification is never disabled.</li>
+      <li>Input size limits: project archives up to 256 MiB, mapping files up to 16 MiB.</li>
+    </ul>
+
+    <h2 id="api-limits">GitHub API limitations</h2>
+    <table>
+      <thead><tr><th>Area</th><th>Limitation</th></tr></thead>
+      <tbody>
+        <tr><td>Projects v2</td><td>The public API can't create or copy views, charts, built-in workflows, or auto-add rules, and can't set item order or history. Iteration fields aren't recreated.</td></tr>
+        <tr><td>Projects ownership</td><td>Projects belong to organizations or users. There is no enterprise-level project API.</td></tr>
+        <tr><td>Packages</td><td>There is no cross-enterprise transfer API. Versions are republished, so IDs, timestamps, publishers, and download counts reset.</td></tr>
+        <tr><td>Registries</td><td>Registry hostnames on GHE.com and GHES depend on configuration and version, so you must supply them.</td></tr>
+        <tr><td>Signatures / provenance</td><td>Container signatures, OCI referrers, attestations, and npm provenance aren't copied.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="cutover">Cutover checklist</h2>
+    <h3>Projects</h3>
+    <ul class="checklist">
+      <li>Item counts match between source and target.</li>
+      <li>Custom field values, single-select options, and Status match.</li>
+      <li>Draft issue assignees are correct.</li>
+      <li>Archived items and closed state match.</li>
+      <li>Issue and PR links point to the migrated target content.</li>
+      <li>Views, workflows, charts, collaborators, and visibility are reconfigured.</li>
+    </ul>
+    <h3>Packages</h3>
+    <ul class="checklist">
+      <li>Every expected version exists on the target.</li>
+      <li>Container digests and tags match. npm dist-tags are correct.</li>
+      <li>A representative client can install or pull from the target.</li>
+      <li>Target package visibility, access, and repository links are configured.</li>
+      <li>Clients and CI are updated to the new registry and npm scope.</li>
+    </ul>
+    <p>Only after verifying all of this should you retire the source.</p>
+
+    <h2 id="references">GitHub documentation</h2>
+    <ul>
+      <li><a href="https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects">Using the API to manage Projects</a></li>
+      <li><a href="https://docs.github.com/en/graphql/reference/projects">GraphQL Projects reference</a></li>
+      <li><a href="https://docs.github.com/en/rest/packages/packages">GitHub Packages REST API</a></li>
+      <li><a href="https://docs.github.com/en/packages/working-with-a-github-packages-registry">Working with GitHub Packages registries</a></li>
+      <li><a href="https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency">GitHub Enterprise Cloud with data residency</a></li>
+      <li><a href="https://cli.github.com/manual/gh_extension">GitHub CLI extensions</a></li>
+    </ul>
+
+    <div class="pager">
+      <a href="reference.html">← Command reference</a>
+      <span></span>
+    </div>
+    <footer>MIT licensed. Not an official GitHub product.</footer>
+  </main>
+</div>
+</body>
+</html>

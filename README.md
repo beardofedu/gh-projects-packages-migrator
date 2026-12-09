@@ -9,6 +9,9 @@ package migrations are dry runs unless you explicitly add `--apply`. This is not
 a full enterprise migration tool: repositories, issues, pull requests, identities,
 and enterprise settings must be migrated separately.
 
+📖 **Step-by-step usage guide:** <https://beardofedu.github.io/gh-projects-packages-migrator/>
+(source in [`docs/`](docs/), deployed by the Pages workflow on pushes to `main`).
+
 ## Install
 
 Requires [GitHub CLI](https://cli.github.com/) and Go 1.23 or newer when building
