@@ -1,39 +1,45 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>GitHub Projects &amp; Packages Migrator</title>
   <meta name="description" content="How to use the gh projects-packages-migrator extension to copy Projects v2 and GitHub Packages between GitHub Enterprise Cloud, GHE.com, and GitHub Enterprise Server.">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/primer.css">
+  <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<a class="skip-link" href="#content">Skip to content</a>
-<div class="layout">
-  <nav class="sidebar" aria-label="Documentation">
-    <a class="brand" href="index.html">Projects &amp; Packages Migrator</a>
-    <ul>
-      <li><a href="index.html" aria-current="page">Overview</a></li>
-      <li><a href="getting-started.html">Install &amp; authenticate</a></li>
-      <li><a href="projects.html">Migrate Projects v2</a></li>
-      <li><a href="packages.html">Migrate Packages</a></li>
-      <li><a href="reference.html">Command reference</a></li>
-      <li><a href="safety.html">Safety, limits &amp; cutover</a></li>
-    </ul>
-    <ul class="external">
-      <li><a href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a></li>
-    </ul>
-  </nav>
-  <main id="content">
+  <a class="skip-link show-on-focus" href="#content">Skip to main content</a>
+  <header class="Header site-header">
+    <div class="Header-item Header-item--full">
+      <a class="Header-link f4" href="index.html">Projects &amp; Packages Migrator</a>
+    </div>
+    <div class="Header-item mr-0">
+      <a class="Header-link" href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a>
+    </div>
+  </header>
+  <div class="site-layout">
+    <nav class="site-sidebar" aria-label="Documentation">
+      <div class="SideNav border rounded-2">
+        <a class="SideNav-item" href="index.html" aria-current="page">Overview</a>
+        <a class="SideNav-item" href="getting-started.html">Install &amp; authenticate</a>
+        <a class="SideNav-item" href="projects.html">Migrate Projects v2</a>
+        <a class="SideNav-item" href="packages.html">Migrate Packages</a>
+        <a class="SideNav-item" href="reference.html">Command reference</a>
+        <a class="SideNav-item" href="safety.html">Safety, limits &amp; cutover</a>
+      </div>
+    </nav>
+    <main id="content" class="markdown-body site-main" tabindex="-1">
     <h1>GitHub Projects &amp; Packages Migrator</h1>
-    <p class="lead">
+    <p class="lead f4 color-fg-muted">
       A <code>gh</code> CLI extension that copies <strong>Projects v2</strong> and
       <strong>GitHub Packages</strong> between GitHub Enterprise Cloud (GHEC),
       GitHub Enterprise Cloud with data residency (<code>*.ghe.com</code>), and
       GitHub Enterprise Server (GHES), in any combination.
     </p>
 
-    <div class="callout">
+    <div class="callout callout-note" role="note"><p class="callout-title">Note</p>
       <p><strong>Copy, verify, then cut over.</strong> The tool never deletes source data.
       Imports and migrations are <strong>dry runs</strong> unless you add <code>--apply</code>.</p>
     </div>
@@ -59,29 +65,29 @@
     </ul>
 
     <h2>Commands at a glance</h2>
-    <table>
-      <thead><tr><th>Command</th><th>Purpose</th><th>Writes?</th></tr></thead>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Commands and whether they write data"><table><caption class="sr-only">Commands and whether they write data</caption>
+      <thead><tr><th scope="col">Command</th><th scope="col">Purpose</th><th scope="col">Writes?</th></tr></thead>
       <tbody>
         <tr><td><code>projects export</code></td><td>Save one source project to a private JSON archive</td><td>Local file only</td></tr>
         <tr><td><code>projects import</code></td><td>Create a project on the target from an archive</td><td>Only with <code>--apply</code></td></tr>
         <tr><td><code>projects migrate</code></td><td>Export and import in one step (no archive file)</td><td>Only with <code>--apply</code></td></tr>
         <tr><td><code>packages migrate</code></td><td>Copy organization packages to a target organization</td><td>Only with <code>--apply</code></td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p>Run <code>gh projects-packages-migrator --help</code>, or add <code>--help</code> to any command, to print its flags. See the <a href="reference.html">command reference</a> for every flag.</p>
 
     <h2>Typical workflow</h2>
     <ol class="steps">
-      <li><strong>Migrate repositories, issues, and PRs first</strong> with your repository migration tooling. Projects link to issues/PRs that must already exist on the target.</li>
-      <li><strong><a href="getting-started.html">Install the extension and set tokens</a></strong> for the source and target hosts.</li>
-      <li><strong>Dry run</strong> each command without <code>--apply</code> and review the plan and warnings.</li>
-      <li><strong>Apply</strong> on a small, private pilot (one project, one package), then verify on the target.</li>
-      <li><strong>Repeat</strong> per project and per organization and package type.</li>
-      <li><strong><a href="safety.html#cutover">Verify and cut over</a></strong>: configure access, update clients, then retire the source yourself.</li>
+      <li><span class="step-number" aria-hidden="true">1</span><div class="step-body"><strong>Migrate repositories, issues, and PRs first</strong> with your repository migration tooling. Projects link to issues/PRs that must already exist on the target.</div></li>
+      <li><span class="step-number" aria-hidden="true">2</span><div class="step-body"><strong><a href="getting-started.html">Install the extension and set tokens</a></strong> for the source and target hosts.</div></li>
+      <li><span class="step-number" aria-hidden="true">3</span><div class="step-body"><strong>Dry run</strong> each command without <code>--apply</code> and review the plan and warnings.</div></li>
+      <li><span class="step-number" aria-hidden="true">4</span><div class="step-body"><strong>Apply</strong> on a small, private pilot (one project, one package), then verify on the target.</div></li>
+      <li><span class="step-number" aria-hidden="true">5</span><div class="step-body"><strong>Repeat</strong> per project and per organization and package type.</div></li>
+      <li><span class="step-number" aria-hidden="true">6</span><div class="step-body"><strong><a href="safety.html#cutover">Verify and cut over</a></strong>: configure access, update clients, then retire the source yourself.</div></li>
     </ol>
 
     <h2>Five-minute example</h2>
-<pre><code># Tokens for each side (use your secret manager; never paste tokens on the command line)
+<figure class="code-block"><figcaption>Shell: projects migrate</figcaption><pre tabindex="0"><code># Tokens for each side (use your secret manager; never paste tokens on the command line)
 export GH_SOURCE_TOKEN GH_TARGET_TOKEN
 
 # Preview copying project #7 from a GHES org to a GHE.com org
@@ -94,14 +100,16 @@ gh projects-packages-migrator projects migrate \
 gh projects-packages-migrator projects migrate \
   --source-host github.internal.example --source-owner old-org --project 7 \
   --target-host acme.ghe.com --target-owner new-org \
-  --mapping mapping.json --apply</code></pre>
+  --mapping mapping.json --apply</code></pre></figure>
 
-    <div class="pager">
+    <nav class="pager" aria-label="Previous and next page">
       <span></span>
-      <a href="getting-started.html">Install &amp; authenticate →</a>
-    </div>
-    <footer>MIT licensed. Not an official GitHub product.</footer>
-  </main>
-</div>
+      <a href="getting-started.html" rel="next">Next: Install &amp; authenticate</a>
+    </nav>
+    </main>
+  </div>
+  <footer class="site-footer color-fg-muted">
+    <p>MIT licensed. Not an official GitHub product. Styled with <a href="https://primer.style/">Primer</a>.</p>
+  </footer>
 </body>
 </html>

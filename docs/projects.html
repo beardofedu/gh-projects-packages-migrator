@@ -1,33 +1,39 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Migrate Projects v2 · Projects &amp; Packages Migrator</title>
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/primer.css">
+  <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<a class="skip-link" href="#content">Skip to content</a>
-<div class="layout">
-  <nav class="sidebar" aria-label="Documentation">
-    <a class="brand" href="index.html">Projects &amp; Packages Migrator</a>
-    <ul>
-      <li><a href="index.html">Overview</a></li>
-      <li><a href="getting-started.html">Install &amp; authenticate</a></li>
-      <li><a href="projects.html" aria-current="page">Migrate Projects v2</a></li>
-      <li><a href="packages.html">Migrate Packages</a></li>
-      <li><a href="reference.html">Command reference</a></li>
-      <li><a href="safety.html">Safety, limits &amp; cutover</a></li>
-    </ul>
-    <ul class="external">
-      <li><a href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a></li>
-    </ul>
-  </nav>
-  <main id="content">
+  <a class="skip-link show-on-focus" href="#content">Skip to main content</a>
+  <header class="Header site-header">
+    <div class="Header-item Header-item--full">
+      <a class="Header-link f4" href="index.html">Projects &amp; Packages Migrator</a>
+    </div>
+    <div class="Header-item mr-0">
+      <a class="Header-link" href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a>
+    </div>
+  </header>
+  <div class="site-layout">
+    <nav class="site-sidebar" aria-label="Documentation">
+      <div class="SideNav border rounded-2">
+        <a class="SideNav-item" href="index.html">Overview</a>
+        <a class="SideNav-item" href="getting-started.html">Install &amp; authenticate</a>
+        <a class="SideNav-item" href="projects.html" aria-current="page">Migrate Projects v2</a>
+        <a class="SideNav-item" href="packages.html">Migrate Packages</a>
+        <a class="SideNav-item" href="reference.html">Command reference</a>
+        <a class="SideNav-item" href="safety.html">Safety, limits &amp; cutover</a>
+      </div>
+    </nav>
+    <main id="content" class="markdown-body site-main" tabindex="-1">
     <h1>Migrate Projects v2</h1>
-    <p class="lead">Copy one project at a time from a source organization or user to a target organization or user.</p>
+    <p class="lead f4 color-fg-muted">Copy one project at a time from a source organization or user to a target organization or user.</p>
 
-    <div class="callout">
+    <div class="callout callout-note" role="note"><p class="callout-title">Note</p>
       <p>Projects belong to an <strong>organization or user</strong>, not directly to an enterprise. Identify a project by its owner and its <strong>project number</strong>, which is the number in its web URL (for example <code>…/orgs/old-org/projects/<strong>7</strong></code>). Run the commands once for each project. Projects (classic) are not supported.</p>
     </div>
 
@@ -40,33 +46,33 @@
     </ul>
 
     <h2>Choose an approach</h2>
-    <table>
-      <thead><tr><th>Approach</th><th>Use when</th></tr></thead>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Export and import compared with one-step migrate"><table><caption class="sr-only">Export and import compared with one-step migrate</caption>
+      <thead><tr><th scope="col">Approach</th><th scope="col">Use when</th></tr></thead>
       <tbody>
-        <tr><td><a href="#export-import"><code>export</code> → <code>import</code></a></td><td>You want an inspectable snapshot, or the source and target are reachable at different times or from different machines.</td></tr>
+        <tr><td><a href="#export-import"><code>export</code> then <code>import</code></a></td><td>You want an inspectable snapshot, or the source and target are reachable at different times or from different machines.</td></tr>
         <tr><td><a href="#migrate"><code>migrate</code></a></td><td>You can reach both hosts at once and don't need an archive file.</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <h2 id="export-import">Step by step: export, map, import</h2>
     <ol class="steps">
-      <li>
+      <li><span class="step-number" aria-hidden="true">1</span><div class="step-body">
         <h3 id="export">Export the source project</h3>
-<pre><code>gh projects-packages-migrator projects export \
+<figure class="code-block"><figcaption>Shell: projects export</figcaption><pre tabindex="0"><code>gh projects-packages-migrator projects export \
   --source-host github.internal.example \
   --source-owner old-org \
   --project 7 \
-  --output project-7.json</code></pre>
+  --output project-7.json</code></pre></figure>
         <p>For a user-owned project, add <code>--source-owner-type user</code>. The default is <code>organization</code>.</p>
         <p>The archive is a versioned JSON file. It contains the project title, description, README, and closed state, plus field definitions, item content references, draft titles, bodies, and assignees, custom field values, and archived item state. Fields, items, and values are fully paginated.</p>
-        <div class="callout warn">
+        <div class="callout callout-warn" role="note"><p class="callout-title">Warning</p>
           <p><strong>Treat archives as sensitive.</strong> They contain private issue bodies, draft content, user logins, and repository URLs. Don't commit them. On POSIX systems the file is created with owner-only permissions. On Windows, secure the containing directory with ACLs. <code>--output</code> <strong>never overwrites</strong> an existing file.</p>
         </div>
-      </li>
-      <li>
+      </div></li>
+      <li><span class="step-number" aria-hidden="true">2</span><div class="step-body">
         <h3 id="mapping">Write a mapping file</h3>
         <p>Create <code>mapping.json</code> that maps each linked source issue or PR to its migrated target, and each draft assignee to a target login:</p>
-<pre><code>{
+<figure class="code-block"><figcaption>mapping.json</figcaption><pre tabindex="0"><code>{
   "items": {
     "https://github.internal.example/old-org/app/issues/12": "new-org/app#35",
     "https://github.internal.example/old-org/app/pull/18": "new-org/app#41"
@@ -74,7 +80,7 @@
   "users": {
     "old-login": "new-login"
   }
-}</code></pre>
+}</code></pre></figure>
         <ul>
           <li><strong><code>items</code> keys</strong> are the exact source issue/PR URLs from the archive. <strong>Values</strong> are <code>owner/repository#number</code> on the target host.</li>
           <li><strong>Every</strong> linked issue or PR needs an entry, even if the name and number didn't change. Repository migrations don't always keep numbers.</li>
@@ -83,61 +89,61 @@
           <li>Target issues and PRs keep their existing target assignees and repository-backed metadata.</li>
         </ul>
         <p>Tip: the import dry run (next step) fails with the exact URL or login of the first missing mapping entry. Add it and rerun until the dry run passes.</p>
-      </li>
-      <li>
+      </div></li>
+      <li><span class="step-number" aria-hidden="true">3</span><div class="step-body">
         <h3 id="dry-run">Dry run the import</h3>
-<pre><code>gh projects-packages-migrator projects import \
+<figure class="code-block"><figcaption>Shell: projects import</figcaption><pre tabindex="0"><code>gh projects-packages-migrator projects import \
   --input project-7.json \
   --target-host acme.ghe.com \
   --target-owner new-org \
-  --mapping mapping.json</code></pre>
+  --mapping mapping.json</code></pre></figure>
         <p>Without <code>--apply</code> the import is read-only. It validates the archive, resolves the target owner, issues, PRs, and users, and prints a plan. For a user-owned target, add <code>--target-owner-type user</code>. A successful dry run ends like this:</p>
-<pre><code>NOTE: views, workflows, permissions, history, and repository settings are not copied; the new project is private.
+<figure class="code-block"><figcaption>Example output</figcaption><pre tabindex="0"><code>NOTE: views, workflows, permissions, history, and repository settings are not copied; the new project is private.
 Plan: create private project "Roadmap" under new-org; 12 fields, 240 items.
-Dry run: no changes made. Use --apply to create a new project.</code></pre>
-      </li>
-      <li>
+Dry run: no changes made. Use --apply to create a new project.</code></pre></figure>
+      </div></li>
+      <li><span class="step-number" aria-hidden="true">4</span><div class="step-body">
         <h3 id="lossy">Acknowledge lossy data if needed</h3>
         <p>If the archive has iteration fields, organization issue fields, other unsupported field types, or redacted/inaccessible items, a <code>WARNING:</code> line is printed for each one. The command, including the dry run, then stops until you add <code>--allow-lossy</code>, and those fields and items are omitted. <code>--allow-lossy</code> does <strong>not</strong> bypass invalid mappings or malformed archives.</p>
-      </li>
-      <li>
+      </div></li>
+      <li><span class="step-number" aria-hidden="true">5</span><div class="step-body">
         <h3 id="apply">Apply</h3>
-<pre><code>gh projects-packages-migrator projects import \
+<figure class="code-block"><figcaption>Shell: projects import --apply</figcaption><pre tabindex="0"><code>gh projects-packages-migrator projects import \
   --input project-7.json \
   --target-host acme.ghe.com \
   --target-owner new-org \
   --mapping mapping.json \
-  --apply</code></pre>
+  --apply</code></pre></figure>
         <p>The new project's URL and ID are printed <strong>immediately</strong>, before further writes, so you can find partial work if something fails. The target project is <strong>always created private</strong>. Set its visibility and access yourself after you verify it.</p>
-      </li>
+      </div></li>
     </ol>
 
     <h2 id="migrate">One step: <code>projects migrate</code></h2>
     <p>This does an in-memory export and import using both the <code>--source-*</code> and <code>--target-*</code> flags. It is also a dry run unless you add <code>--apply</code>.</p>
-<pre><code>gh projects-packages-migrator projects migrate \
+<figure class="code-block"><figcaption>Shell: projects migrate</figcaption><pre tabindex="0"><code>gh projects-packages-migrator projects migrate \
   --source-host github.internal.example --source-owner old-org --project 7 \
   --target-host github.com --target-owner new-org \
-  --mapping mapping.json</code></pre>
+  --mapping mapping.json</code></pre></figure>
 
     <h2 id="fidelity">What is preserved</h2>
-    <table>
-      <thead><tr><th>Data</th><th>Behavior</th></tr></thead>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Projects v2 data and how it is migrated"><table><caption class="sr-only">Projects v2 data and how it is migrated</caption>
+      <thead><tr><th scope="col">Data</th><th scope="col">Behavior</th></tr></thead>
       <tbody>
-        <tr><td>Title, short description, README</td><td>✅ Copied</td></tr>
-        <tr><td>Closed project, archived items</td><td>✅ Restored after content is created</td></tr>
-        <tr><td>Custom text, number, and date fields and values</td><td>✅ Recreated, including zero and empty text values</td></tr>
-        <tr><td>Single-select fields, options, colors, descriptions, values</td><td>✅ Recreated with IDs remapped, including the default Status field</td></tr>
-        <tr><td>Draft issues</td><td>✅ New draft with title, body, and mapped assignees</td></tr>
-        <tr><td>Linked issues and PRs</td><td>✅ Linked to the mapped, already-existing target content</td></tr>
-        <tr><td>Built-in repository-backed fields (labels, milestone, …)</td><td>↪ Read from the linked target issue/PR; not migrated separately</td></tr>
-        <tr><td>Iteration fields, organization issue fields, other unsupported field types</td><td>⚠️ Warned and omitted; requires <code>--allow-lossy</code></td></tr>
-        <tr><td>Redacted or inaccessible item content</td><td>⚠️ Warned and omitted; requires <code>--allow-lossy</code></td></tr>
-        <tr><td>Views, layouts, filters, sort/group settings, charts, workflows, auto-add rules</td><td>❌ Not copied</td></tr>
-        <tr><td>Collaborators, teams, access grants, linked repositories, templates</td><td>❌ Not copied</td></tr>
-        <tr><td>Item order, activity/history, authorship, timestamps, source IDs/URLs</td><td>❌ Not preserved</td></tr>
-        <tr><td>Issue/PR bodies, labels, milestones, assignees, relationships, attachments</td><td>❌ Not migrated; the target issue/PR content is authoritative</td></tr>
+        <tr><td>Title, short description, README</td><td><span aria-hidden="true">✅</span> Copied</td></tr>
+        <tr><td>Closed project, archived items</td><td><span aria-hidden="true">✅</span> Restored after content is created</td></tr>
+        <tr><td>Custom text, number, and date fields and values</td><td><span aria-hidden="true">✅</span> Recreated, including zero and empty text values</td></tr>
+        <tr><td>Single-select fields, options, colors, descriptions, values</td><td><span aria-hidden="true">✅</span> Recreated with IDs remapped, including the default Status field</td></tr>
+        <tr><td>Draft issues</td><td><span aria-hidden="true">✅</span> New draft with title, body, and mapped assignees</td></tr>
+        <tr><td>Linked issues and PRs</td><td><span aria-hidden="true">✅</span> Linked to the mapped, already-existing target content</td></tr>
+        <tr><td>Built-in repository-backed fields (labels, milestone, …)</td><td><span aria-hidden="true">↪</span> Read from the linked target issue/PR; not migrated separately</td></tr>
+        <tr><td>Iteration fields, organization issue fields, other unsupported field types</td><td><span aria-hidden="true">⚠️</span> Warned and omitted; requires <code>--allow-lossy</code></td></tr>
+        <tr><td>Redacted or inaccessible item content</td><td><span aria-hidden="true">⚠️</span> Warned and omitted; requires <code>--allow-lossy</code></td></tr>
+        <tr><td>Views, layouts, filters, sort/group settings, charts, workflows, auto-add rules</td><td><span aria-hidden="true">❌</span> Not copied</td></tr>
+        <tr><td>Collaborators, teams, access grants, linked repositories, templates</td><td><span aria-hidden="true">❌</span> Not copied</td></tr>
+        <tr><td>Item order, activity/history, authorship, timestamps, source IDs/URLs</td><td><span aria-hidden="true">❌</span> Not preserved</td></tr>
+        <tr><td>Issue/PR bodies, labels, milestones, assignees, relationships, attachments</td><td><span aria-hidden="true">❌</span> Not migrated; the target issue/PR content is authoritative</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p>Other behaviors to know:</p>
     <ul>
       <li>The baseline exclusions above are printed before every import.</li>
@@ -149,12 +155,14 @@ Dry run: no changes made. Use --apply to create a new project.</code></pre>
     <h2>After import</h2>
     <p>Recreate views, workflows, and access manually, then follow the <a href="safety.html#cutover">cutover checklist</a>.</p>
 
-    <div class="pager">
-      <a href="getting-started.html">← Install &amp; authenticate</a>
-      <a href="packages.html">Migrate Packages →</a>
-    </div>
-    <footer>MIT licensed. Not an official GitHub product.</footer>
-  </main>
-</div>
+    <nav class="pager" aria-label="Previous and next page">
+      <a href="getting-started.html" rel="prev">Previous: Install &amp; authenticate</a>
+      <a href="packages.html" rel="next">Next: Migrate Packages</a>
+    </nav>
+    </main>
+  </div>
+  <footer class="site-footer color-fg-muted">
+    <p>MIT licensed. Not an official GitHub product. Styled with <a href="https://primer.style/">Primer</a>.</p>
+  </footer>
 </body>
 </html>
