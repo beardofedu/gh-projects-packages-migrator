@@ -137,7 +137,9 @@ func Import(ctx context.Context, c *github.Client, a Archive, cfg ImportConfig, 
 	if id == "" {
 		return fmt.Errorf("createProjectV2 returned no project ID; inspect target before retrying")
 	}
-	fmt.Fprintf(out, "Created project: %s (ID %s). On failure inspect this partial project before retrying.\n", created.ProjectV2.URL, id)
+	if _, err := fmt.Fprintf(out, "Created project: %s (ID %s). On failure inspect this partial project before retrying.\n", created.ProjectV2.URL, id); err != nil {
+		return fmt.Errorf("write recovery details for created project %s (ID %s): %w; inspect this partial project before retrying", created.ProjectV2.URL, id, err)
+	}
 	if _, err := mutate(ctx, c, "updateProjectV2", "projectV2 { id }", map[string]any{
 		"projectId": id, "readme": a.Project.Readme, "shortDescription": a.Project.ShortDescription, "public": false,
 	}); err != nil {

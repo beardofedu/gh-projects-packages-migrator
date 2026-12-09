@@ -237,7 +237,7 @@ configuration depend on the server version.
 login**, not the organization name. If omitted, each login is resolved with that
 endpoint's authenticated `GET /user`. This requires a user token; supply the
 appropriate username explicitly if your supported credential type cannot call
-that endpoint.
+that endpoint. Managed-user logins containing an underscore are supported.
 
 ### Registry URL forms
 
@@ -250,6 +250,9 @@ These are the inferred defaults **only for the GitHub.com REST API**:
 | maven | `https://maven.pkg.github.com/{owner}/{repository}` |
 | nuget | `https://nuget.pkg.github.com/{owner}/index.json` |
 | rubygems | `https://rubygems.pkg.github.com/{owner}` |
+
+Inferred registry URLs lowercase the owner namespace without changing the API
+login. Explicit overrides preserve the configured casing.
 
 Overrides accept `{owner}`, `{repository}`, and `{type}` placeholders.
 `{owner}` is the configured source or target organization. `{repository}` is the
@@ -322,7 +325,8 @@ and configure target access before cutover.
   than silently skipping failed work. Keep the output and inspect the target.
 - **Projects are always new.** Rerunning `--apply` creates another project.
   The new project's URL/ID is printed immediately, before further writes. Remove
-  or reconcile partial target projects manually before retrying.
+  or reconcile partial target projects manually before retrying. If writing the
+  recovery details fails, import stops and includes the URL/ID in the error.
 - **No blind write retries.** Project mutations are never retried, including
   after a lost response. Read-only GraphQL requests have bounded rate-limit
   retries (up to two retries, at most 60 seconds per wait); longer limits require

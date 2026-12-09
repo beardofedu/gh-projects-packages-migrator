@@ -112,6 +112,7 @@ type migrator struct {
 
 var supportedTypes = []string{"container", "npm", "maven", "nuget", "rubygems"}
 var ownerPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
+var accountLoginPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 const maxJSON = 32 << 20
 const maxArtifact = 1 << 30
@@ -236,7 +237,7 @@ func validateConfig(cfg *Config) error {
 		if strings.TrimSpace(ep.Token) == "" || strings.ContainsAny(ep.Token, "\r\n") {
 			return fmt.Errorf("%s token is required and must not contain newlines", item.name)
 		}
-		if ep.Username != "" && !ownerPattern.MatchString(ep.Username) {
+		if ep.Username != "" && !accountLoginPattern.MatchString(ep.Username) {
 			return fmt.Errorf("%s username must be the token account's login", item.name)
 		}
 		if ep.APIURL == "" {
@@ -307,7 +308,9 @@ func sameOrigin(a, b string) bool {
 
 func registryURL(ep Endpoint, pkg packageInfo) (string, error) {
 	template := ep.RegistryURL
+	owner := ep.Owner
 	if template == "" {
+		owner = strings.ToLower(owner)
 		template = map[string]string{
 			"container": "https://ghcr.io/{owner}",
 			"npm":       "https://npm.pkg.github.com",
@@ -319,7 +322,7 @@ func registryURL(ep Endpoint, pkg packageInfo) (string, error) {
 	if strings.Contains(template, "{repository}") && !safeSegment(pkg.Repository.Name) {
 		return "", errors.New("registry URL requires a linked repository with a valid name; supply a repository-specific registry URL")
 	}
-	result := strings.NewReplacer("{owner}", ep.Owner, "{repository}", pkg.Repository.Name, "{type}", pkg.PackageType).Replace(template)
+	result := strings.NewReplacer("{owner}", owner, "{repository}", pkg.Repository.Name, "{type}", pkg.PackageType).Replace(template)
 	u, err := checkedURL(result)
 	if err != nil || (u != nil && (u.RawQuery != "" || u.Fragment != "")) {
 		return "", errors.New("invalid expanded registry URL")
@@ -445,7 +448,7 @@ func (m *migrator) resolveUsername(ctx context.Context, ep *Endpoint) error {
 	var user struct {
 		Login string `json:"login"`
 	}
-	if json.Unmarshal(data, &user) != nil || !ownerPattern.MatchString(user.Login) {
+	if json.Unmarshal(data, &user) != nil || !accountLoginPattern.MatchString(user.Login) {
 		return errors.New("GET /user did not return a valid account login; supply the token account's username explicitly")
 	}
 	ep.Username = user.Login

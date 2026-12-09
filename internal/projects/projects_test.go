@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -191,6 +193,50 @@ func TestMutationFailureStopsAtPartialProject(t *testing.T) {
 	err := Import(context.Background(), c, fixture(), ImportConfig{Owner: "dest", OwnerType: "organization", Apply: true}, &out)
 	if err == nil || mutations != 2 || !strings.Contains(out.String(), "https://example.com/projects/partial") {
 		t.Fatalf("unsafe partial migration handling: calls=%d err=%v log=%s", mutations, err, out.String())
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (fn writerFunc) Write(p []byte) (int, error) {
+	return fn(p)
+}
+
+func TestRecoveryOutputFailureStopsMutations(t *testing.T) {
+	for _, partial := range []bool{false, true} {
+		t.Run(fmt.Sprint(partial), func(t *testing.T) {
+			mutations := 0
+			c := testClient(t, func(q string, v map[string]any) any {
+				if !strings.HasPrefix(q, "mutation") {
+					return map[string]any{"owner": map[string]string{"id": "org"}}
+				}
+				mutations++
+				if !strings.Contains(q, "createProjectV2(") {
+					t.Error("mutated after recovery output failure")
+					return nil
+				}
+				return map[string]any{"createProjectV2": map[string]any{"projectV2": map[string]string{"id": "partial-id", "url": "https://example.com/projects/partial"}}}
+			})
+			writeErr := errors.New("output unavailable")
+			out := writerFunc(func(p []byte) (int, error) {
+				if bytes.HasPrefix(p, []byte("Created project:")) {
+					if partial {
+						return 12, writeErr
+					}
+					return 0, writeErr
+				}
+				return io.Discard.Write(p)
+			})
+			err := Import(context.Background(), c, fixture(), ImportConfig{Owner: "dest", OwnerType: "organization", Apply: true}, out)
+			if !errors.Is(err, writeErr) || mutations != 1 {
+				t.Fatalf("unsafe output failure handling: mutations=%d err=%v", mutations, err)
+			}
+			for _, detail := range []string{"https://example.com/projects/partial", "partial-id", "inspect this partial project before retrying"} {
+				if !strings.Contains(err.Error(), detail) {
+					t.Errorf("error omitted recovery detail %q: %v", detail, err)
+				}
+			}
+		})
 	}
 }
 

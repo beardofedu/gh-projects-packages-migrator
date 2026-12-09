@@ -138,33 +138,39 @@ func verifyNPM(data []byte, shasum, integrity string) error {
 		verified = true
 	}
 	if integrity != "" {
-		matched, supported := false, false
-		for _, value := range strings.Fields(integrity) {
+		values := strings.Fields(integrity)
+		strengths := map[string]int{"sha1": 1, "sha256": 2, "sha512": 3}
+		strongest := ""
+		for _, value := range values {
 			parts := strings.SplitN(value, "-", 2)
-			if len(parts) != 2 {
+			if len(parts) == 2 && strengths[parts[0]] > strengths[strongest] {
+				strongest = parts[0]
+			}
+		}
+		var actual []byte
+		switch strongest {
+		case "sha512":
+			sum := sha512.Sum512(data)
+			actual = sum[:]
+		case "sha256":
+			sum := sha256.Sum256(data)
+			actual = sum[:]
+		case "sha1":
+			sum := sha1.Sum(data)
+			actual = sum[:]
+		}
+		matched := false
+		for _, value := range values {
+			parts := strings.SplitN(value, "-", 2)
+			if len(parts) != 2 || strongest == "" || parts[0] != strongest {
 				continue
 			}
-			var actual []byte
-			switch parts[0] {
-			case "sha512":
-				sum := sha512.Sum512(data)
-				actual = sum[:]
-			case "sha256":
-				sum := sha256.Sum256(data)
-				actual = sum[:]
-			case "sha1":
-				sum := sha1.Sum(data)
-				actual = sum[:]
-			default:
-				continue
-			}
-			supported = true
 			expected, err := base64.StdEncoding.DecodeString(parts[1])
 			if err == nil && bytes.Equal(expected, actual) {
 				matched = true
 			}
 		}
-		if !supported || !matched {
+		if !matched {
 			return errors.New("npm tarball integrity mismatch or unsupported integrity algorithm")
 		}
 		verified = true

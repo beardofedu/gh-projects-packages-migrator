@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -202,6 +203,8 @@ func TestValidationBeforeRequests(t *testing.T) {
 		{"unknown placeholder", func(c *Config) { c.Target.RegistryURL = "https://example.com/{bad}" }},
 		{"nonpublic defaults", func(c *Config) { c.Source.RegistryURL = "" }},
 		{"invalid owner", func(c *Config) { c.Source.Owner = "../source" }},
+		{"managed username as organization", func(c *Config) { c.Source.Owner = "mona-cat_octo" }},
+		{"invalid username", func(c *Config) { c.Target.Username = "user:password" }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var requests atomic.Int32
@@ -831,15 +834,64 @@ func TestRegistryURLDefaultsAndTemplates(t *testing.T) {
 		{"rubygems", "https://rubygems.pkg.github.com/target"},
 	} {
 		pkg.PackageType = test.kind
-		got, err := registryURL(Endpoint{Owner: "target"}, pkg)
+		ep := Endpoint{Owner: "TaRgEt"}
+		got, err := registryURL(ep, pkg)
 		if err != nil || got != test.want {
 			t.Fatalf("%s registry default %q, want %q (%v)", test.kind, got, test.want, err)
 		}
-		got, err = registryURL(Endpoint{Owner: "target", RegistryURL: "https://custom.example/{type}/{owner}/{repository}/"}, pkg)
-		want := "https://custom.example/" + test.kind + "/target/linked-repo"
+		if ep.Owner != "TaRgEt" {
+			t.Fatal("registry expansion changed the API owner")
+		}
+		if test.kind == "container" {
+			if _, _, err := containerLocation(got); err != nil {
+				t.Fatalf("inferred container registry is unusable: %v", err)
+			}
+		}
+		got, err = registryURL(Endpoint{Owner: "TaRgEt", RegistryURL: "https://custom.example/{type}/{owner}/{repository}/"}, pkg)
+		want := "https://custom.example/" + test.kind + "/TaRgEt/linked-repo"
 		if err != nil || got != want {
 			t.Fatalf("registry expansion %q, want %q (%v)", got, want, err)
 		}
+		got, err = registryURL(Endpoint{Owner: "TaRgEt", RegistryURL: "https://custom.example/Explicit/Repo"}, pkg)
+		if err != nil || got != "https://custom.example/Explicit/Repo" {
+			t.Fatalf("literal registry override changed: %q (%v)", got, err)
+		}
+	}
+}
+
+func TestManagedAccountLogins(t *testing.T) {
+	for _, login := range []string{"mona-cat", "mona-cat_octo", "octo_admin", "Mona-Cat_OCTO", "", "../user", "user:password", "user\n", "_octo"} {
+		t.Run(fmt.Sprintf("%q", login), func(t *testing.T) {
+			wantValid := login == "mona-cat" || login == "mona-cat_octo" || login == "octo_admin" || login == "Mona-Cat_OCTO"
+			for _, target := range []bool{false, true} {
+				cfg := testConfig("https://api.github.com", "nuget")
+				ep := &cfg.Source
+				if target {
+					ep = &cfg.Target
+				}
+				ep.Username = login
+				err := validateConfig(&cfg)
+				if (err == nil) != (wantValid || login == "") {
+					t.Fatalf("explicit username %q: %v", login, err)
+				}
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/user" {
+					t.Errorf("unexpected identity request: %s", r.URL.Path)
+				}
+				_ = json.NewEncoder(w).Encode(map[string]string{"login": login})
+			}))
+			defer server.Close()
+			m := &migrator{client: server.Client()}
+			ep := Endpoint{APIURL: server.URL}
+			err := m.resolveUsername(context.Background(), &ep)
+			if (err == nil) != wantValid {
+				t.Fatalf("resolved username %q: %v", login, err)
+			}
+			if wantValid && ep.Username != login {
+				t.Fatalf("resolved login changed: %q", ep.Username)
+			}
+		})
 	}
 }
 
@@ -881,6 +933,45 @@ func TestNPMChecksumMismatch(t *testing.T) {
 	err := verifyNPM([]byte("tampered"), strings.Repeat("0", 40), "")
 	if err == nil {
 		t.Fatal("accepted corrupt npm tarball")
+	}
+}
+
+func TestNPMIntegrityUsesStrongestSupportedAlgorithm(t *testing.T) {
+	data := []byte("artifact")
+	sha1Sum := sha1.Sum(data)
+	sha256Sum := sha256.Sum256(data)
+	sha512Sum := sha512.Sum512(data)
+	weak := "sha1-" + base64.StdEncoding.EncodeToString(sha1Sum[:])
+	medium := "sha256-" + base64.StdEncoding.EncodeToString(sha256Sum[:])
+	strong := "sha512-" + base64.StdEncoding.EncodeToString(sha512Sum[:])
+	for _, test := range []struct {
+		name      string
+		integrity string
+		wantValid bool
+	}{
+		{"sha1 only", weak, true},
+		{"sha256 only", medium, true},
+		{"sha512 only", strong, true},
+		{"weaker match first", weak + " sha512-AA==", false},
+		{"weaker match last", "sha512-AA== " + weak, false},
+		{"sha256 cannot override sha512", medium + " sha512-AA==", false},
+		{"sha1 cannot override sha256", weak + " sha256-AA==", false},
+		{"stronger match", "sha1-AA== " + strong, true},
+		{"same algorithm alternatives", "sha512-AA== " + strong, true},
+		{"matching alternative first", strong + " sha512-AA==", true},
+		{"malformed stronger digest", weak + " sha512-!", false},
+		{"unsupported only", "unknown-AA==", false},
+		{"unsupported ignored", "unknown-AA== " + medium, true},
+		{"empty entries", " \t ", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, shasum := range []string{"", hex.EncodeToString(sha1Sum[:])} {
+				err := verifyNPM(data, shasum, test.integrity)
+				if (err == nil) != test.wantValid {
+					t.Fatalf("integrity verification with shasum %q: %v", shasum, err)
+				}
+			}
+		})
 	}
 }
 
