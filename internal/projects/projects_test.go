@@ -441,6 +441,9 @@ func TestExportPaginatesItemsFieldsAndValues(t *testing.T) {
 			item.FieldValues.PageInfo = PageInfo{HasNextPage: page == 1, EndCursor: "value2"}
 			return map[string]any{"node": map[string]any{"items": map[string]any{"nodes": []Item{item}, "pageInfo": PageInfo{HasNextPage: page == 1, EndCursor: "item2"}}}}
 		default:
+			if !strings.Contains(q, "... on ProjectV2Item { fieldValues(first:100,after:$cursor)") || strings.Count(q, "{") != strings.Count(q, "}") {
+				t.Errorf("invalid field-values continuation query: %s", q)
+			}
 			key := "values-" + v["id"].(string)
 			if v["id"].(string) != "1" {
 				t.Errorf("unexpected extra field-values fetch for item %v", v["id"])

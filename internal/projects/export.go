@@ -142,7 +142,7 @@ func itemValuesAfter(ctx context.Context, c *github.Client, id string, cursor *s
 				} `json:"fieldValues"`
 			} `json:"node"`
 		}
-		q := `query($id:ID!,$cursor:String) { node(id:$id) { ... on ProjectV2Item { fieldValues(first:100,after:$cursor) { nodes { ` + valueFragment + ` } pageInfo { hasNextPage endCursor } } } }`
+		q := `query($id:ID!,$cursor:String) { node(id:$id) { ... on ProjectV2Item { fieldValues(first:100,after:$cursor) { nodes { ` + valueFragment + ` } pageInfo { hasNextPage endCursor } } } } }`
 		if err := c.Do(ctx, q, map[string]any{"id": id, "cursor": cursor}, &r); err != nil {
 			return nil, err
 		}
