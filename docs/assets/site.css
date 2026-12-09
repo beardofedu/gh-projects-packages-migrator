@@ -1,0 +1,271 @@
+/* Site layout on top of Primer CSS. Colors use Primer functional tokens so
+   light, dark, and high-contrast modes inherit Primer's AA-checked palette. */
+
+body {
+  background-color: var(--bgColor-default);
+  color: var(--fgColor-default);
+}
+
+.skip-link:focus {
+  top: var(--base-size-8);
+  left: var(--base-size-8);
+  padding: var(--base-size-8) var(--base-size-16);
+  background-color: var(--bgColor-default);
+  color: var(--fgColor-accent);
+  border: 2px solid var(--borderColor-accent-emphasis);
+  border-radius: var(--borderRadius-medium);
+  font-weight: var(--base-text-weight-semibold);
+}
+
+.site-header .Header-link:focus-visible {
+  outline: 2px solid var(--fgColor-onEmphasis);
+  outline-offset: 2px;
+}
+
+@media (max-width: 544px) {
+  .site-header {
+    flex-wrap: wrap;
+    row-gap: var(--base-size-8);
+  }
+
+  .site-header .Header-link {
+    white-space: normal;
+  }
+}
+
+.site-layout {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: var(--base-size-32);
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: var(--base-size-24);
+}
+
+.site-sidebar .SideNav {
+  position: sticky;
+  top: var(--base-size-24);
+}
+
+.site-main {
+  min-width: 0;
+  max-width: 60rem;
+}
+
+.site-main:focus {
+  outline: none;
+}
+
+/* Links in running text are underlined so they don't rely on color alone. */
+.markdown-body a:not(.card) {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.markdown-body .lead {
+  margin-bottom: var(--base-size-24);
+}
+
+.site-footer {
+  border-top: 1px solid var(--borderColor-default);
+  padding: var(--base-size-16) var(--base-size-24);
+  text-align: center;
+  font-size: 14px;
+}
+
+.site-footer a {
+  text-decoration: underline;
+}
+
+/* Captioned code blocks */
+.markdown-body .code-block {
+  margin: 0 0 var(--base-size-16);
+}
+
+.markdown-body .code-block figcaption {
+  font-size: 12px;
+  font-weight: var(--base-text-weight-semibold);
+  color: var(--fgColor-muted);
+  padding: var(--base-size-4) var(--base-size-16);
+  border: 1px solid var(--borderColor-default);
+  border-bottom: 0;
+  border-radius: var(--borderRadius-medium) var(--borderRadius-medium) 0 0;
+  background-color: var(--bgColor-muted);
+}
+
+.markdown-body .code-block pre {
+  margin: 0;
+  border: 1px solid var(--borderColor-default);
+  border-radius: 0 0 var(--borderRadius-medium) var(--borderRadius-medium);
+}
+
+.markdown-body .table-wrapper {
+  overflow-x: auto;
+  margin-bottom: var(--base-size-16);
+}
+
+.markdown-body .table-wrapper table {
+  display: table;
+  width: 100%;
+  max-width: none;
+  overflow: visible;
+  margin-bottom: 0;
+}
+
+/* Accent text on the muted code background is below 4.5:1, so linked code
+   drops the background and keeps the underline. */
+.markdown-body a code {
+  background-color: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.markdown-body pre:focus-visible,
+.markdown-body .table-wrapper:focus-visible {
+  outline: 2px solid var(--focus-outlineColor);
+  outline-offset: 2px;
+}
+
+/* Callouts (labelled in text; color is supplementary) */
+.callout {
+  margin: var(--base-size-16) 0;
+  padding: var(--base-size-8) var(--base-size-16);
+  border-left: .25em solid var(--borderColor-accent-emphasis);
+  border-radius: 0 var(--borderRadius-medium) var(--borderRadius-medium) 0;
+  background-color: var(--bgColor-accent-muted);
+}
+
+.callout-warn {
+  border-left-color: var(--borderColor-attention-emphasis);
+  background-color: var(--bgColor-attention-muted);
+}
+
+.callout-danger {
+  border-left-color: var(--borderColor-danger-emphasis);
+  background-color: var(--bgColor-danger-muted);
+}
+
+.markdown-body .callout .callout-title {
+  margin-bottom: var(--base-size-4);
+  font-weight: var(--base-text-weight-semibold);
+}
+
+.callout > :last-child {
+  margin-bottom: 0;
+}
+
+/* Numbered steps: the visible badge repeats the <ol> number, so it is a real
+   aria-hidden element (a pseudo-element would block contrast checking). */
+.markdown-body ol.steps {
+  list-style: none;
+  padding-left: 0;
+}
+
+.markdown-body ol.steps > li {
+  display: grid;
+  grid-template-columns: var(--base-size-32) minmax(0, 1fr);
+  column-gap: var(--base-size-16);
+  margin-bottom: var(--base-size-24);
+}
+
+.markdown-body .step-number {
+  width: var(--base-size-32);
+  height: var(--base-size-32);
+  border-radius: 50%;
+  background-color: var(--bgColor-accent-emphasis);
+  color: var(--fgColor-onEmphasis);
+  font-weight: var(--base-text-weight-semibold);
+  display: grid;
+  place-items: center;
+}
+
+.markdown-body .step-body {
+  min-width: 0;
+  padding-top: var(--base-size-4);
+}
+
+.markdown-body .step-body > h3:first-child {
+  margin-top: 0;
+}
+
+/* Checklists draw an empty box with borders, not text glyphs. */
+.markdown-body ul.checklist {
+  list-style: none;
+  padding-left: 0;
+}
+
+.markdown-body ul.checklist li {
+  position: relative;
+  padding-left: var(--base-size-28);
+}
+
+.markdown-body ul.checklist li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .3em;
+  width: 1em;
+  height: 1em;
+  border: 2px solid var(--borderColor-emphasis);
+  border-radius: var(--borderRadius-small);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--base-size-16);
+  margin: var(--base-size-16) 0 var(--base-size-24);
+}
+
+.markdown-body a.card {
+  display: block;
+  padding: var(--base-size-16);
+  border: 1px solid var(--borderColor-default);
+  border-radius: var(--borderRadius-large);
+  background-color: var(--bgColor-muted);
+  color: var(--fgColor-default);
+  text-decoration: none;
+}
+
+.markdown-body a.card:hover {
+  border-color: var(--borderColor-accent-emphasis);
+}
+
+.markdown-body a.card strong {
+  display: block;
+  margin-bottom: var(--base-size-4);
+  color: var(--fgColor-accent);
+  text-decoration: underline;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--base-size-16);
+  margin-top: var(--base-size-48);
+  padding-top: var(--base-size-16);
+  border-top: 1px solid var(--borderColor-default);
+}
+
+@media (max-width: 768px) {
+  .site-layout {
+    grid-template-columns: 1fr;
+    gap: var(--base-size-16);
+    padding: var(--base-size-16);
+  }
+
+  .site-sidebar .SideNav {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Command reference · Projects &amp; Packages Migrator</title>
+  <link rel="stylesheet" href="assets/primer.css">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip-link show-on-focus" href="#content">Skip to main content</a>
+  <header class="Header site-header">
+    <div class="Header-item Header-item--full">
+      <a class="Header-link f4" href="index.html">Projects &amp; Packages Migrator</a>
+    </div>
+    <div class="Header-item mr-0">
+      <a class="Header-link" href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a>
+    </div>
+  </header>
+  <div class="site-layout">
+    <nav class="site-sidebar" aria-label="Documentation">
+      <div class="SideNav border rounded-2">
+        <a class="SideNav-item" href="index.html">Overview</a>
+        <a class="SideNav-item" href="getting-started.html">Install &amp; authenticate</a>
+        <a class="SideNav-item" href="projects.html">Migrate Projects v2</a>
+        <a class="SideNav-item" href="packages.html">Migrate Packages</a>
+        <a class="SideNav-item" href="reference.html" aria-current="page">Command reference</a>
+        <a class="SideNav-item" href="safety.html">Safety, limits &amp; cutover</a>
+      </div>
+    </nav>
+    <main id="content" class="markdown-body site-main" tabindex="-1">
+    <h1>Command reference</h1>
+    <p class="lead f4 color-fg-muted">Every command and flag, as printed by <code>--help</code>.</p>
+
+<figure class="code-block"><figcaption>Usage</figcaption><pre tabindex="0"><code>gh projects-packages-migrator projects export  [flags]
+gh projects-packages-migrator projects import  [flags]
+gh projects-packages-migrator projects migrate [flags]
+gh projects-packages-migrator packages migrate [flags]</code></pre></figure>
+    <ul>
+      <li>Flags go <strong>after</strong> the command. Positional arguments are rejected.</li>
+      <li>Flags accept <code>--flag value</code>, <code>--flag=value</code>, or a single dash (<code>-flag</code>). Boolean flags such as <code>--apply</code> take no value.</li>
+      <li>Imports and migrations are dry runs unless <code>--apply</code> is given. Sources are never modified.</li>
+      <li>The command exits nonzero on any error.</li>
+    </ul>
+
+    <section id="projects-export">
+      <h2><code>projects export</code></h2>
+      <p>Write one source project to a new, private JSON archive. Reads the source only.</p>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Flags for projects export"><table><caption class="sr-only">Flags for projects export</caption>
+        <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>--source-host</code></td><td><code>github.com</code></td><td>Source hostname: <code>github.com</code>, <code>SUBDOMAIN.ghe.com</code>, or GHES host</td></tr>
+          <tr><td><code>--source-api-url</code></td><td>derived</td><td>Source REST API root override; GraphQL URL is derived</td></tr>
+          <tr><td><code>--source-owner</code></td><td><em>required</em></td><td>Organization or user login that owns the project</td></tr>
+          <tr><td><code>--source-owner-type</code></td><td><code>organization</code></td><td><code>organization</code> or <code>user</code></td></tr>
+          <tr><td><code>--source-token-env</code></td><td><code>GH_SOURCE_TOKEN</code></td><td>Environment variable holding the source token</td></tr>
+          <tr><td><code>--project</code></td><td><em>required</em></td><td>Source project number</td></tr>
+          <tr><td><code>--output</code></td><td><em>required</em></td><td>New archive path; never overwrites an existing file</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="projects-import">
+      <h2><code>projects import</code></h2>
+      <p>Create a new private project on the target from an archive.</p>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Flags for projects import"><table><caption class="sr-only">Flags for projects import</caption>
+        <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>--input</code></td><td><em>required</em></td><td>Project JSON archive from <code>projects export</code></td></tr>
+          <tr><td><code>--target-host</code></td><td><code>github.com</code></td><td>Target hostname</td></tr>
+          <tr><td><code>--target-api-url</code></td><td>derived</td><td>Target REST API root override</td></tr>
+          <tr><td><code>--target-owner</code></td><td><em>required</em></td><td>Organization or user login to own the new project</td></tr>
+          <tr><td><code>--target-owner-type</code></td><td><code>organization</code></td><td><code>organization</code> or <code>user</code></td></tr>
+          <tr><td><code>--target-token-env</code></td><td><code>GH_TARGET_TOKEN</code></td><td>Environment variable holding the target token</td></tr>
+          <tr><td><code>--mapping</code></td><td>none</td><td>JSON file with <code>items</code> and <code>users</code> maps (<a href="projects.html#mapping">format</a>). Required whenever the project has linked issues/PRs or assigned drafts.</td></tr>
+          <tr><td><code>--allow-lossy</code></td><td><code>false</code></td><td>Acknowledge the warned unsupported fields and redacted items, which are then omitted</td></tr>
+          <tr><td><code>--apply</code></td><td><code>false</code></td><td>Perform writes. Without it, runs a read-only preflight.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="projects-migrate">
+      <h2><code>projects migrate</code></h2>
+      <p>Export and import in one step, without an archive file.</p>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Flags for projects migrate"><table><caption class="sr-only">Flags for projects migrate</caption>
+        <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>--source-host</code></td><td><code>github.com</code></td><td>Source hostname</td></tr>
+          <tr><td><code>--source-api-url</code></td><td>derived</td><td>Source REST API root override</td></tr>
+          <tr><td><code>--source-owner</code></td><td><em>required</em></td><td>Source organization or user login</td></tr>
+          <tr><td><code>--source-owner-type</code></td><td><code>organization</code></td><td><code>organization</code> or <code>user</code></td></tr>
+          <tr><td><code>--source-token-env</code></td><td><code>GH_SOURCE_TOKEN</code></td><td>Environment variable holding the source token</td></tr>
+          <tr><td><code>--project</code></td><td><em>required</em></td><td>Source project number</td></tr>
+          <tr><td><code>--target-host</code></td><td><code>github.com</code></td><td>Target hostname</td></tr>
+          <tr><td><code>--target-api-url</code></td><td>derived</td><td>Target REST API root override</td></tr>
+          <tr><td><code>--target-owner</code></td><td><em>required</em></td><td>Target organization or user login</td></tr>
+          <tr><td><code>--target-owner-type</code></td><td><code>organization</code></td><td><code>organization</code> or <code>user</code></td></tr>
+          <tr><td><code>--target-token-env</code></td><td><code>GH_TARGET_TOKEN</code></td><td>Environment variable holding the target token</td></tr>
+          <tr><td><code>--mapping</code></td><td>none</td><td>JSON file with <code>items</code> and <code>users</code> maps</td></tr>
+          <tr><td><code>--allow-lossy</code></td><td><code>false</code></td><td>Acknowledge warned unsupported fields and redacted items</td></tr>
+          <tr><td><code>--apply</code></td><td><code>false</code></td><td>Perform writes</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="packages-migrate">
+      <h2><code>packages migrate</code></h2>
+      <p>Copy organization-owned packages to a target organization.</p>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Flags for packages migrate"><table><caption class="sr-only">Flags for packages migrate</caption>
+        <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>--source-host</code></td><td><code>github.com</code></td><td>Source hostname</td></tr>
+          <tr><td><code>--source-api-url</code></td><td>derived</td><td>Source REST API root override</td></tr>
+          <tr><td><code>--source-owner</code></td><td><em>required</em></td><td>Source <strong>organization</strong> login</td></tr>
+          <tr><td><code>--source-token-env</code></td><td><code>GH_SOURCE_TOKEN</code></td><td>Environment variable holding the source token</td></tr>
+          <tr><td><code>--source-registry</code></td><td>inferred on <code>github.com</code> only</td><td>Source registry URL override (<a href="packages.html#registries">forms</a>)</td></tr>
+          <tr><td><code>--source-username</code></td><td><code>GET /user</code></td><td>Source token owner's login for registry auth</td></tr>
+          <tr><td><code>--target-host</code></td><td><code>github.com</code></td><td>Target hostname</td></tr>
+          <tr><td><code>--target-api-url</code></td><td>derived</td><td>Target REST API root override</td></tr>
+          <tr><td><code>--target-owner</code></td><td><em>required</em></td><td>Target <strong>organization</strong> login</td></tr>
+          <tr><td><code>--target-token-env</code></td><td><code>GH_TARGET_TOKEN</code></td><td>Environment variable holding the target token</td></tr>
+          <tr><td><code>--target-registry</code></td><td>inferred on <code>github.com</code> only</td><td>Target registry URL override</td></tr>
+          <tr><td><code>--target-username</code></td><td><code>GET /user</code></td><td>Target token owner's login for registry auth</td></tr>
+          <tr><td><code>--types</code></td><td><code>container,npm,maven,nuget,rubygems</code></td><td>Comma-separated package types</td></tr>
+          <tr><td><code>--names</code></td><td>all</td><td>Comma-separated exact package names</td></tr>
+          <tr><td><code>--allow-incomplete</code></td><td><code>false</code></td><td>Required to apply a nonempty Maven or NuGet inventory; accepts the documented fidelity limits</td></tr>
+          <tr><td><code>--apply</code></td><td><code>false</code></td><td>Download, validate, and publish. Without it, only takes inventory.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <h2 id="env">Environment</h2>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Environment variables"><table><caption class="sr-only">Environment variables</caption>
+      <thead><tr><th scope="col">Variable</th><th scope="col">Use</th></tr></thead>
+      <tbody>
+        <tr><td><code>GH_SOURCE_TOKEN</code></td><td>Source token (rename with <code>--source-token-env</code>)</td></tr>
+        <tr><td><code>GH_TARGET_TOKEN</code></td><td>Target token (rename with <code>--target-token-env</code>)</td></tr>
+      </tbody>
+    </table></div>
+    <p>If a token variable is empty, the tool falls back to <code>gh auth token --hostname HOST</code>.</p>
+
+    <nav class="pager" aria-label="Previous and next page">
+      <a href="packages.html" rel="prev">Previous: Migrate Packages</a>
+      <a href="safety.html" rel="next">Next: Safety, limits &amp; cutover</a>
+    </nav>
+    </main>
+  </div>
+  <footer class="site-footer color-fg-muted">
+    <p>MIT licensed. Not an official GitHub product. Styled with <a href="https://primer.style/">Primer</a>.</p>
+  </footer>
+</body>
+</html>

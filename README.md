@@ -9,6 +9,10 @@ package migrations are dry runs unless you explicitly add `--apply`. This is not
 a full enterprise migration tool: repositories, issues, pull requests, identities,
 and enterprise settings must be migrated separately.
 
+📖 **Step-by-step usage guide:** <https://beardofedu.github.io/gh-projects-packages-migrator/>
+(source in [`docs/`](docs/), styled with [Primer CSS](https://primer.style/) and deployed by
+the Pages workflow on pushes to `main` after an automated WCAG 2.2 AA check passes).
+
 ## Install
 
 Requires [GitHub CLI](https://cli.github.com/) and Go 1.23 or newer when building
@@ -369,6 +373,14 @@ manually, then update clients to use the destination.
 go test -race ./...
 go vet ./...
 go build .
+```
+
+To check the documentation site's accessibility locally (needs Node.js and Chrome):
+
+```sh
+cd .github/a11y
+npm ci --ignore-scripts
+CHROME_PATH="/path/to/chrome" npm run check
 ```
 
 Tests use local HTTP servers and fake command runners; they do not require live

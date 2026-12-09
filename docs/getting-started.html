@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Install &amp; authenticate · Projects &amp; Packages Migrator</title>
+  <link rel="stylesheet" href="assets/primer.css">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip-link show-on-focus" href="#content">Skip to main content</a>
+  <header class="Header site-header">
+    <div class="Header-item Header-item--full">
+      <a class="Header-link f4" href="index.html">Projects &amp; Packages Migrator</a>
+    </div>
+    <div class="Header-item mr-0">
+      <a class="Header-link" href="https://github.com/beardofedu/gh-projects-packages-migrator">Source on GitHub</a>
+    </div>
+  </header>
+  <div class="site-layout">
+    <nav class="site-sidebar" aria-label="Documentation">
+      <div class="SideNav border rounded-2">
+        <a class="SideNav-item" href="index.html">Overview</a>
+        <a class="SideNav-item" href="getting-started.html" aria-current="page">Install &amp; authenticate</a>
+        <a class="SideNav-item" href="projects.html">Migrate Projects v2</a>
+        <a class="SideNav-item" href="packages.html">Migrate Packages</a>
+        <a class="SideNav-item" href="reference.html">Command reference</a>
+        <a class="SideNav-item" href="safety.html">Safety, limits &amp; cutover</a>
+      </div>
+    </nav>
+    <main id="content" class="markdown-body site-main" tabindex="-1">
+    <h1>Install &amp; authenticate</h1>
+
+    <h2 id="install">Install</h2>
+    <p>You need the <a href="https://cli.github.com/">GitHub CLI</a>. To build from source you also need Go 1.23 or newer.</p>
+
+    <h3>From source</h3>
+<figure class="code-block"><figcaption>Shell: install from source</figcaption><pre tabindex="0"><code>git clone https://github.com/beardofedu/gh-projects-packages-migrator.git
+cd gh-projects-packages-migrator
+go build -o gh-projects-packages-migrator .
+gh extension install .
+gh projects-packages-migrator --help</code></pre></figure>
+
+    <h3>From a release</h3>
+    <p>When a maintainer publishes a <code>v*</code> tag, the release workflow builds precompiled binaries. You can then install with:</p>
+<figure class="code-block"><figcaption>Shell: install a release</figcaption><pre tabindex="0"><code>gh extension install beardofedu/gh-projects-packages-migrator</code></pre></figure>
+    <p>Until the first release is published, install from source as shown above. You can also run the built binary directly, or use <code>go run .</code>.</p>
+
+    <h3>Extra tools for packages</h3>
+    <ul>
+      <li><strong>Container images:</strong> install <a href="https://github.com/containers/skopeo"><code>skopeo</code></a> and make sure it is on your <code>PATH</code>.</li>
+      <li><strong>npm, Maven, NuGet, RubyGems:</strong> nothing else is needed. The tool uses native HTTP, so it does not need npm, Java/Maven, .NET, or gem. npm package scripts are never run.</li>
+    </ul>
+
+    <h2 id="tokens">Provide tokens</h2>
+    <p>Use separate source and target tokens, passed through environment variables. <strong>Never</strong> put tokens on the command line, in mapping files, or in your shell history.</p>
+<figure class="code-block"><figcaption>Shell: set tokens</figcaption><pre tabindex="0"><code># Populate these from your secret manager or a secure interactive prompt.
+export GH_SOURCE_TOKEN
+export GH_TARGET_TOKEN</code></pre></figure>
+    <ul>
+      <li>To read tokens from other variables, use <code>--source-token-env NAME</code> and <code>--target-token-env NAME</code>.</li>
+      <li>If a token variable is empty, the tool runs <code>gh auth token --hostname HOST</code> for that side. Sign in first with <code>gh auth login --hostname HOST</code>.</li>
+      <li>The extension never adds scopes to existing credentials.</li>
+    </ul>
+
+    <h3 id="permissions">Token permissions</h3>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Token scopes by purpose"><table><caption class="sr-only">Token scopes by purpose</caption>
+      <thead><tr><th scope="col">Purpose</th><th scope="col">Typical classic PAT scopes</th></tr></thead>
+      <tbody>
+        <tr><td>Read Projects v2 (source)</td><td><code>read:project</code>, plus visibility into referenced repositories</td></tr>
+        <tr><td>Create/update Projects v2 (target)</td><td><code>project</code>, plus access to target organizations, users, and referenced repositories</td></tr>
+        <tr><td>Read packages (source)</td><td><code>read:packages</code>, plus access to the package and its backing private repository where applicable</td></tr>
+        <tr><td>Publish packages (target)</td><td><code>write:packages</code>, plus the repository/organization permissions the registry requires</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout callout-warn" role="note"><p class="callout-title">Warning</p>
+      <p>GitHub Packages commonly requires a <strong>personal access token (classic)</strong>. A fine-grained token is not a universal substitute. Authorize tokens for SAML SSO where required. Enterprise, IP allow-list, organization, and registry policies still apply.</p>
+    </div>
+
+    <h2 id="hosts">Point at your source and target</h2>
+    <p>Every command that reads from a source or writes to a target takes these flags:</p>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Source and target host flags"><table><caption class="sr-only">Source and target host flags</caption>
+      <thead><tr><th scope="col">Flag</th><th scope="col">Default / meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>--source-host</code>, <code>--target-host</code></td><td><code>github.com</code>. Use your <code>SUBDOMAIN.ghe.com</code> or GHES hostname.</td></tr>
+        <tr><td><code>--source-api-url</code>, <code>--target-api-url</code></td><td>Optional REST API root override</td></tr>
+        <tr><td><code>--source-owner</code>, <code>--target-owner</code></td><td><strong>Required.</strong> An organization or user login, <em>not</em> an enterprise slug</td></tr>
+        <tr><td><code>--source-token-env</code>, <code>--target-token-env</code></td><td><code>GH_SOURCE_TOKEN</code>, <code>GH_TARGET_TOKEN</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Automatic API endpoints</h3>
+    <p>From the hostname alone, the tool picks these endpoints:</p>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="API endpoints selected for each host type"><table><caption class="sr-only">API endpoints selected for each host type</caption>
+      <thead><tr><th scope="col">Host type</th><th scope="col">Example host</th><th scope="col">REST</th><th scope="col">GraphQL</th></tr></thead>
+      <tbody>
+        <tr><td>GHEC</td><td><code>github.com</code></td><td><code>https://api.github.com</code></td><td><code>https://api.github.com/graphql</code></td></tr>
+        <tr><td>GHE.com (data residency)</td><td><code>acme.ghe.com</code></td><td><code>https://api.acme.ghe.com</code></td><td><code>https://api.acme.ghe.com/graphql</code></td></tr>
+        <tr><td>GHES</td><td><code>github.internal.example</code></td><td><code>https://github.internal.example/api/v3</code></td><td><code>https://github.internal.example/api/graphql</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>Hostnames are matched case-insensitively. For a custom topology, set both the host (used for <code>gh</code> authentication) and the API override. An override ending in <code>/api/v3</code> maps to <code>/api/graphql</code>; any other API root maps to <code>/graphql</code>.</p>
+    <div class="callout callout-note" role="note"><p class="callout-title">Note</p>
+      <p>APIs must use HTTPS. Plain HTTP is allowed only on loopback for local testing. TLS certificate verification is never disabled, so for private enterprise CAs, add the CA to your operating system's trust store.</p>
+    </div>
+
+    <nav class="pager" aria-label="Previous and next page">
+      <a href="index.html" rel="prev">Previous: Overview</a>
+      <a href="projects.html" rel="next">Next: Migrate Projects v2</a>
+    </nav>
+    </main>
+  </div>
+  <footer class="site-footer color-fg-muted">
+    <p>MIT licensed. Not an official GitHub product. Styled with <a href="https://primer.style/">Primer</a>.</p>
+  </footer>
+</body>
+</html>
