@@ -23,7 +23,8 @@
 // Downloads may follow redirects but never forward credentials across origins.
 // Authenticated NuGet service resources must stay on the configured origin.
 // Apply uses a private .gh-packages-* staging directory in the working directory,
-// removes it on return, and limits each downloaded artifact to 1 GiB.
+// ignores its contents in Git, removes it on return, and limits each downloaded
+// artifact to 1 GiB.
 package packages
 
 import (
@@ -205,6 +206,9 @@ func Run(ctx context.Context, cfg Config, out io.Writer) (err error) {
 		return errors.New("create private staging directory")
 	}
 	defer os.RemoveAll(m.dir)
+	if err := os.WriteFile(filepath.Join(m.dir, ".gitignore"), []byte("*\n"), 0600); err != nil {
+		return errors.New("protect staging directory from Git")
+	}
 	var operations []operation
 	for _, entry := range entries {
 		ops, err := m.prepare(ctx, entry)
@@ -385,6 +389,15 @@ func (m *migrator) inventory(ctx context.Context) ([]inventoryEntry, error) {
 			sourceURL, _ := url.Parse(source)
 			targetURL, _ := url.Parse(target)
 			sameLocation := sameOrigin(source, target) && strings.TrimRight(sourceURL.Path, "/") == strings.TrimRight(targetURL.Path, "/")
+			if kind == "container" {
+				if _, _, err := containerLocation(source); err != nil {
+					return nil, err
+				}
+				if _, _, err := containerLocation(target); err != nil {
+					return nil, err
+				}
+				sameLocation = sameOrigin(source, target) && strings.Trim(sourceURL.Path, "/") == strings.Trim(targetURL.Path, "/")
+			}
 			if sameLocation && (kind != "npm" || strings.EqualFold(m.cfg.Source.Owner, m.cfg.Target.Owner)) {
 				return nil, errors.New("source and target package registry locations are identical")
 			}

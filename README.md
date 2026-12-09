@@ -197,6 +197,10 @@ warnings require explicit `--allow-lossy`; this flag does not bypass invalid
 mappings or malformed archives. An export refuses drafts with more than 100
 assignees rather than truncating them.
 
+If a supported source field named `Status` has a different type, import renames
+the target's generated Status field to a non-conflicting name before recreating
+the source field and its values.
+
 ## GitHub Packages
 
 Package migration uses **organization-owned** package inventory. Run once per
@@ -348,7 +352,10 @@ and configure target access before cutover.
 - **Credential handling.** Tokens are supplied through environment/`gh`, never
   command-line token flags. The GraphQL client does not follow redirects and
   redacts its token from API error messages. Review local files and output before
-  sharing them.
+  sharing them. Package staging directories contain a local `.gitignore` that
+  excludes all their contents before artifacts or credential authfiles are
+  written; normal cleanup removes the directory on return. Do not force-add
+  staging files, and remove any directory left after forced termination.
 
 Before cutover, compare source/target project item counts, field values, draft
 assignments, archived states, and issue/PR links. Verify package versions,

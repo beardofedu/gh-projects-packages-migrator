@@ -153,6 +153,10 @@ func Import(ctx context.Context, c *github.Client, a Archive, cfg ImportConfig, 
 	for _, f := range targetFields {
 		byName[f.Name] = f
 	}
+	sourceFieldNames := map[string]bool{}
+	for _, f := range a.Project.Fields {
+		sourceFieldNames[f.Name] = true
+	}
 	fieldIDs := map[string]Field{}
 	for _, f := range a.Project.Fields {
 		if !supportedField(f) {
@@ -165,16 +169,38 @@ func Import(ctx context.Context, c *github.Client, a Archive, cfg ImportConfig, 
 		}
 		if exists {
 			if dest.DataType != f.DataType {
-				return fmt.Errorf("target default field %q has incompatible type", f.Name)
+				if f.Name != "Status" || dest.DataType != "SINGLE_SELECT" || f.DataType == "SINGLE_SELECT" || dest.IsIssueField {
+					return fmt.Errorf("target default field %q has incompatible type", f.Name)
+				}
+				renamed := "Status (default)"
+				for suffix := 2; ; suffix++ {
+					_, targetCollision := byName[renamed]
+					if !targetCollision && !sourceFieldNames[renamed] {
+						break
+					}
+					renamed = fmt.Sprintf("Status (default %d)", suffix)
+				}
+				result, err := mutate(ctx, c, "updateProjectV2Field", "projectV2Field { "+fieldFragment+" }", map[string]any{"fieldId": dest.ID, "name": renamed})
+				if err != nil {
+					return err
+				}
+				dest = result.ProjectV2Field
+				if dest.ID == "" {
+					return fmt.Errorf("renaming generated Status field returned no ID")
+				}
+				delete(byName, f.Name)
+				byName[dest.Name] = dest
+				exists = false
 			}
-			if f.DataType == "SINGLE_SELECT" {
+			if exists && f.DataType == "SINGLE_SELECT" {
 				result, err := mutate(ctx, c, "updateProjectV2Field", "projectV2Field { "+fieldFragment+" }", map[string]any{"fieldId": dest.ID, "singleSelectOptions": options})
 				if err != nil {
 					return err
 				}
 				dest = result.ProjectV2Field
 			}
-		} else {
+		}
+		if !exists {
 			input := map[string]any{"projectId": id, "name": f.Name, "dataType": f.DataType}
 			if f.DataType == "SINGLE_SELECT" {
 				input["singleSelectOptions"] = options

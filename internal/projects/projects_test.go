@@ -122,6 +122,84 @@ func TestImportDryRunAndApply(t *testing.T) {
 	}
 }
 
+func TestImportRenamesGeneratedStatusForSupportedNonSelectStatusFields(t *testing.T) {
+	for _, fieldType := range []string{"TEXT", "NUMBER"} {
+		t.Run(fieldType, func(t *testing.T) {
+			a := fixture()
+			a.Project.Fields[1] = Field{ID: "status", Name: "Status", DataType: fieldType}
+			a.Project.Fields = append(a.Project.Fields, Field{ID: "other-status", Name: "Status (default)", DataType: "TEXT"})
+			statusValue := Value{Field: a.Project.Fields[1]}
+			if fieldType == "TEXT" {
+				statusValue.Type = "ProjectV2ItemFieldTextValue"
+				statusValue.Text = "In progress"
+			} else {
+				number := 2.0
+				statusValue.Type = "ProjectV2ItemFieldNumberValue"
+				statusValue.Number = &number
+			}
+			a.Project.Items[0].FieldValues.Nodes[1] = statusValue
+
+			renamedDefault := ""
+			createdStatus := false
+			statusValueFieldID := ""
+			c := testClient(t, func(q string, v map[string]any) any {
+				if strings.HasPrefix(q, "mutation") {
+					input := v["input"].(map[string]any)
+					switch {
+					case strings.Contains(q, "createProjectV2("):
+						return map[string]any{"createProjectV2": map[string]any{"projectV2": map[string]string{"id": "target", "url": "https://example.com/projects/1"}}}
+					case strings.Contains(q, "updateProjectV2Field("):
+						renamedDefault = input["name"].(string)
+						return map[string]any{"updateProjectV2Field": map[string]any{"projectV2Field": Field{ID: "default-status", Name: renamedDefault, DataType: "SINGLE_SELECT"}}}
+					case strings.Contains(q, "createProjectV2Field("):
+						if input["name"] == "Status" {
+							createdStatus = input["dataType"] == fieldType
+							return map[string]any{"createProjectV2Field": map[string]any{"projectV2Field": Field{ID: "source-status", Name: "Status", DataType: fieldType}}}
+						}
+						return map[string]any{"createProjectV2Field": map[string]any{"projectV2Field": Field{ID: "target-" + input["name"].(string), Name: input["name"].(string), DataType: input["dataType"].(string)}}}
+					case strings.Contains(q, "updateProjectV2ItemFieldValue("):
+						if input["fieldId"] == "source-status" {
+							statusValueFieldID = input["fieldId"].(string)
+							value := input["value"].(map[string]any)
+							if fieldType == "TEXT" && value["text"] != "In progress" {
+								t.Errorf("status text was not restored: %v", value)
+							}
+							if fieldType == "NUMBER" && value["number"] != 2.0 {
+								t.Errorf("status number was not restored: %v", value)
+							}
+						}
+						return map[string]any{"updateProjectV2ItemFieldValue": map[string]any{"projectV2Item": map[string]string{"id": "target-item"}}}
+					case strings.Contains(q, "addProjectV2DraftIssue("):
+						return map[string]any{"addProjectV2DraftIssue": map[string]any{"projectItem": map[string]string{"id": "target-item"}}}
+					case strings.Contains(q, "updateProjectV2("):
+						return map[string]any{"updateProjectV2": map[string]any{"projectV2": map[string]string{"id": "target"}}}
+					case strings.Contains(q, "archiveProjectV2Item("):
+						return map[string]any{"archiveProjectV2Item": map[string]any{"item": map[string]string{"id": "target-item"}}}
+					default:
+						t.Fatalf("unexpected mutation: %s", q)
+					}
+				}
+				if strings.Contains(q, "owner:organization") {
+					return map[string]any{"owner": map[string]string{"id": "org"}}
+				}
+				return map[string]any{"node": map[string]any{"fields": map[string]any{"nodes": []Field{{ID: "default-status", Name: "Status", DataType: "SINGLE_SELECT"}}}}}
+			})
+			if err := Import(context.Background(), c, a, ImportConfig{Owner: "target-org", OwnerType: "organization", Apply: true}, &bytes.Buffer{}); err != nil {
+				t.Fatal(err)
+			}
+			if renamedDefault == "" || renamedDefault == "Status" || renamedDefault == "Status (default)" {
+				t.Fatalf("generated Status field was not renamed: %q", renamedDefault)
+			}
+			if !createdStatus {
+				t.Fatal("source Status field was not recreated with its original type")
+			}
+			if statusValueFieldID != "source-status" {
+				t.Fatalf("Status value used field %q, want recreated source field", statusValueFieldID)
+			}
+		})
+	}
+}
+
 func TestMissingMappingPreventsMutation(t *testing.T) {
 	a := fixture()
 	a.Project.Items[0].Content = &Content{Type: "Issue", URL: "https://source.example/org/repo/issues/42"}
@@ -343,6 +421,9 @@ func TestExportPaginatesItemsFieldsAndValues(t *testing.T) {
 		case strings.Contains(q, "owner:organization"):
 			return map[string]any{"owner": map[string]any{"projectV2": map[string]string{"id": "project", "title": "Plan"}}}
 		case strings.Contains(q, "fields(first:"):
+			if strings.Count(q, "{") != strings.Count(q, "}") {
+				t.Errorf("fields query has unbalanced braces: %s", q)
+			}
 			calls["fields"]++
 			page := calls["fields"]
 			return map[string]any{"node": map[string]any{"fields": map[string]any{"nodes": []Field{{ID: fmt.Sprint(page), Name: fmt.Sprint(page), DataType: "TEXT"}}, "pageInfo": PageInfo{HasNextPage: page == 1, EndCursor: "field2"}}}}

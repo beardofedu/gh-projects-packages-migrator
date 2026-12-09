@@ -338,6 +338,42 @@ func TestPrepareFailureDoesNotPublishEarlierVersions(t *testing.T) {
 	}
 }
 
+func TestStagingIgnoredBeforeArtifactPreparation(t *testing.T) {
+	var stagingDir string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveInventory(t, w, r, "npm", "widget", []versionInfo{{Name: "1.0.0"}}) {
+			return
+		}
+		dirs, err := filepath.Glob(".gh-packages-*")
+		if err != nil || len(dirs) != 1 {
+			t.Errorf("expected one private staging directory: %v %v", dirs, err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		stagingDir = dirs[0]
+		entries, err := os.ReadDir(stagingDir)
+		if err != nil || len(entries) != 1 || entries[0].Name() != ".gitignore" {
+			t.Errorf("staging must be protected before preparing artifacts: %v %v", entries, err)
+		}
+		ignore, err := os.ReadFile(filepath.Join(stagingDir, ".gitignore"))
+		if err != nil || string(ignore) != "*\n" {
+			t.Errorf("staging ignore must exclude every file, including itself: %q %v", ignore, err)
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	err := Run(context.Background(), testConfig(server.URL, "npm"), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "npm metadata returned HTTP 500") {
+		t.Fatalf("expected preparation failure: %v", err)
+	}
+	if stagingDir == "" {
+		t.Fatal("artifact preparation was not reached")
+	}
+	if _, err := os.Stat(stagingDir); !os.IsNotExist(err) {
+		t.Fatalf("staging directory survived failure: %v", err)
+	}
+}
+
 func TestDownloadDoesNotForwardCredentialsAcrossOrigins(t *testing.T) {
 	var untrustedRequests atomic.Int32
 	untrusted := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1034,6 +1070,38 @@ func TestInventoryRejectsIdenticalRegistryDefaultPort(t *testing.T) {
 	cfg.Target.RegistryURL = "https://maven.pkg.github.com/org/repo"
 	if err := Run(context.Background(), cfg, io.Discard); err == nil || !strings.Contains(err.Error(), "registry locations are identical") {
 		t.Fatalf("identical Maven source and target were not rejected: %v", err)
+	}
+}
+
+func TestInventoryRejectsNormalizedContainerSelfCopy(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveInventory(t, w, r, "container", "widget", []versionInfo{{Name: "sha256:" + strings.Repeat("a", 64)}})
+	}))
+	defer server.Close()
+	for _, target := range []string{
+		"https://ghcr.io//acme",
+		"https://ghcr.io///acme///",
+		"https://ghcr.io:443/%61cme",
+	} {
+		for _, apply := range []bool{false, true} {
+			cfg := testConfig(server.URL, "container")
+			cfg.Apply = apply
+			cfg.Source.RegistryURL = "https://ghcr.io/acme"
+			cfg.Target.RegistryURL = target
+			err := Run(context.Background(), cfg, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), "registry locations are identical") {
+				t.Fatalf("self-copy to %q (apply=%v) was not rejected: %v", target, apply, err)
+			}
+		}
+	}
+	for _, target := range []string{"https://ghcr.io/other", "https://other.example/acme", "https://ghcr.io:444/acme"} {
+		cfg := testConfig(server.URL, "container")
+		cfg.Apply = false
+		cfg.Source.RegistryURL = "https://ghcr.io/acme"
+		cfg.Target.RegistryURL = target
+		if err := Run(context.Background(), cfg, io.Discard); err != nil {
+			t.Fatalf("distinct container destination %q rejected: %v", target, err)
+		}
 	}
 }
 
