@@ -781,6 +781,58 @@ func TestMavenMigrationPreservesPOMAndMergesMetadata(t *testing.T) {
 	}
 }
 
+func TestMavenUploadErrorsIdentifyFailedResource(t *testing.T) {
+	pom := `<project><groupId>com.example</groupId><artifactId>widget</artifactId><version>1.0.0</version></project>`
+	archive := zipData(t, map[string]string{"META-INF/MANIFEST.MF": "Manifest-Version: 1.0"})
+	for _, path := range []string{
+		"/com/example/widget/1.0.0/widget-1.0.0.pom",
+		"/com/example/widget/1.0.0/widget-1.0.0.pom.sha256",
+		"/com/example/widget/1.0.0/widget-1.0.0.jar",
+		"/com/example/widget/maven-metadata.xml.md5",
+	} {
+		t.Run(path, func(t *testing.T) {
+			var writes []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if serveInventory(t, w, r, "maven", "com.example.widget", []versionInfo{{Name: "1.0.0"}}) {
+					return
+				}
+				if r.Method == http.MethodPut {
+					writes = append(writes, strings.TrimPrefix(r.URL.Path, "/target/private"))
+					if writes[len(writes)-1] == path {
+						w.WriteHeader(http.StatusInternalServerError)
+						_, _ = io.WriteString(w, "target-secret remote diagnostic")
+						return
+					}
+					w.WriteHeader(http.StatusCreated)
+					return
+				}
+				switch r.URL.Path {
+				case "/source/com/example/widget/1.0.0/widget-1.0.0.pom":
+					_, _ = io.WriteString(w, pom)
+				case "/source/com/example/widget/1.0.0/widget-1.0.0.jar":
+					_, _ = w.Write(archive)
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer server.Close()
+			cfg := testConfig(server.URL, "maven")
+			cfg.Target.RegistryURL = server.URL + "/target/private"
+			err := Run(context.Background(), cfg, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "HTTP 500") ||
+				!strings.Contains(err.Error(), "earlier target writes may have succeeded") {
+				t.Fatalf("missing Maven recovery context: %v", err)
+			}
+			if strings.Contains(err.Error(), "target-secret") || strings.Contains(err.Error(), server.URL) || strings.Contains(err.Error(), "/target/private") {
+				t.Fatalf("error exposed target registry or credential: %v", err)
+			}
+			if len(writes) == 0 || writes[len(writes)-1] != path {
+				t.Fatalf("migration did not stop on failed resource: %v", writes)
+			}
+		})
+	}
+}
+
 func TestContainerUsesPrivateSeparateAuthfilesAndCopiesTags(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake skopeo executable uses a Unix shell")

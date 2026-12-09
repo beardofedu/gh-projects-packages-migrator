@@ -141,7 +141,7 @@ func (m *migrator) prepareMaven(ctx context.Context, entry inventoryEntry) ([]op
 			return nil, fmt.Errorf("unsupported Maven packaging %q", pom.Packaging)
 		}
 		prefix := "/" + mavenPath(group, artifact) + "/" + url.PathEscape(version.Name) + "/" + artifact + "-" + url.PathEscape(version.Name)
-		uploads, err := m.mavenUploads(entry.target+prefix+".pom", data)
+		uploads, err := m.mavenUploads(entry.target, prefix+".pom", data)
 		if err != nil {
 			return nil, err
 		}
@@ -164,7 +164,7 @@ func (m *migrator) prepareMaven(ctx context.Context, entry inventoryEntry) ([]op
 			if _, err := zip.NewReader(bytes.NewReader(data), int64(len(data))); err != nil {
 				return nil, fmt.Errorf("Maven artifact %q is not a valid ZIP-based archive", suffix)
 			}
-			uploads, err := m.mavenUploads(entry.target+prefix+suffix, data)
+			uploads, err := m.mavenUploads(entry.target, prefix+suffix, data)
 			if err != nil {
 				return nil, err
 			}
@@ -205,14 +205,14 @@ func (m *migrator) prepareMaven(ctx context.Context, entry inventoryEntry) ([]op
 	if err != nil {
 		return nil, errors.New("encode Maven metadata")
 	}
-	uploads, err := m.mavenUploads(entry.target+"/"+mavenPath(group, artifact)+"/maven-metadata.xml", append([]byte(xml.Header), data...))
+	uploads, err := m.mavenUploads(entry.target, "/"+mavenPath(group, artifact)+"/maven-metadata.xml", append([]byte(xml.Header), data...))
 	if err != nil {
 		return nil, err
 	}
 	return append(ops, uploads...), nil
 }
 
-func (m *migrator) mavenUploads(raw string, data []byte) ([]operation, error) {
+func (m *migrator) mavenUploads(base, artifactPath string, data []byte) ([]operation, error) {
 	sha1Sum, sha256Sum, md5Sum := sha1.Sum(data), sha256.Sum256(data), md5.Sum(data)
 	files := []struct {
 		suffix string
@@ -229,8 +229,8 @@ func (m *migrator) mavenUploads(raw string, data []byte) ([]operation, error) {
 		if err != nil {
 			return nil, err
 		}
-		op := m.upload(http.MethodPut, raw+artifact.suffix, file, "application/octet-stream", "basic", nil)
-		op.description = "publish Maven artifact or checksum"
+		op := m.upload(http.MethodPut, base+artifactPath+artifact.suffix, file, "application/octet-stream", "basic", nil)
+		op.description = fmt.Sprintf("publish Maven %q", artifactPath+artifact.suffix)
 		ops = append(ops, op)
 	}
 	return ops, nil
