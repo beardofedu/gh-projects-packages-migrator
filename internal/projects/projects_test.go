@@ -305,6 +305,37 @@ func TestArchiveValidation(t *testing.T) {
 	}
 }
 
+func TestExportRejectsEmptyFirstFieldValuesCursor(t *testing.T) {
+	for _, cursor := range []string{"", "   "} {
+		t.Run(fmt.Sprintf("%q", cursor), func(t *testing.T) {
+			valuesCalls := 0
+			c := testClient(t, func(q string, v map[string]any) any {
+				switch {
+				case strings.Contains(q, "owner:organization"):
+					return map[string]any{"owner": map[string]any{"projectV2": map[string]string{"id": "project", "title": "Plan"}}}
+				case strings.Contains(q, "fields(first:"):
+					return map[string]any{"node": map[string]any{"fields": map[string]any{"nodes": []Field{}, "pageInfo": PageInfo{}}}}
+				case strings.Contains(q, "items(first:"):
+					item := Item{ID: "item", Content: &Content{Type: "DraftIssue", Title: "Draft"}}
+					item.FieldValues.Nodes = []Value{{Type: "ProjectV2ItemFieldTextValue", Text: "first", Field: Field{ID: "field"}}}
+					item.FieldValues.PageInfo = PageInfo{HasNextPage: true, EndCursor: cursor}
+					return map[string]any{"node": map[string]any{"items": map[string]any{"nodes": []Item{item}, "pageInfo": PageInfo{}}}}
+				default:
+					valuesCalls++
+					return map[string]any{"node": map[string]any{"fieldValues": map[string]any{"nodes": []Value{}, "pageInfo": PageInfo{}}}}
+				}
+			})
+			_, err := Export(context.Background(), c, "org", "organization", 1)
+			if err == nil || !strings.Contains(err.Error(), "invalid pagination cursor") {
+				t.Fatalf("got %v", err)
+			}
+			if valuesCalls != 0 {
+				t.Fatalf("fetched field values with invalid first-page cursor %d times", valuesCalls)
+			}
+		})
+	}
+}
+
 func TestExportPaginatesItemsFieldsAndValues(t *testing.T) {
 	calls := map[string]int{}
 	c := testClient(t, func(q string, v map[string]any) any {
@@ -319,25 +350,35 @@ func TestExportPaginatesItemsFieldsAndValues(t *testing.T) {
 			if !strings.Contains(q, "archivedStates:[ARCHIVED,NOT_ARCHIVED]") {
 				t.Error("export must explicitly include archived items")
 			}
+			if !strings.Contains(q, "fieldValues(first:100)") {
+				t.Error("items query must include the first field-values page")
+			}
 			calls["items"]++
 			page := calls["items"]
 			item := Item{ID: fmt.Sprint(page), Content: &Content{Type: "DraftIssue", Title: "Draft"}}
+			item.FieldValues.Nodes = []Value{{Type: "ProjectV2ItemFieldTextValue", Text: "first", Field: Field{ID: "1"}}}
+			item.FieldValues.PageInfo = PageInfo{HasNextPage: page == 1, EndCursor: "value2"}
 			return map[string]any{"node": map[string]any{"items": map[string]any{"nodes": []Item{item}, "pageInfo": PageInfo{HasNextPage: page == 1, EndCursor: "item2"}}}}
 		default:
 			key := "values-" + v["id"].(string)
+			if v["id"].(string) != "1" {
+				t.Errorf("unexpected extra field-values fetch for item %v", v["id"])
+			}
+			if v["cursor"] != "value2" {
+				t.Errorf("must continue from the first-page cursor: %v", v)
+			}
 			calls[key]++
-			page := calls[key]
-			return map[string]any{"node": map[string]any{"fieldValues": map[string]any{"nodes": []Value{{Type: "ProjectV2ItemFieldTextValue", Text: "x", Field: Field{ID: "1"}}}, "pageInfo": PageInfo{HasNextPage: page == 1, EndCursor: "value2"}}}}
+			return map[string]any{"node": map[string]any{"fieldValues": map[string]any{"nodes": []Value{{Type: "ProjectV2ItemFieldTextValue", Text: "second", Field: Field{ID: "1"}}}, "pageInfo": PageInfo{HasNextPage: false, EndCursor: ""}}}}
 		}
 	})
 	a, err := Export(context.Background(), c, "org", "organization", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(a.Project.Fields) != 2 || len(a.Project.Items) != 2 || len(a.Project.Items[0].FieldValues.Nodes) != 2 || len(a.Project.Items[1].FieldValues.Nodes) != 2 {
+	if len(a.Project.Fields) != 2 || len(a.Project.Items) != 2 || len(a.Project.Items[0].FieldValues.Nodes) != 2 || len(a.Project.Items[1].FieldValues.Nodes) != 1 {
 		t.Fatalf("pagination incomplete: %+v", a)
 	}
-	if calls["fields"] != 2 || calls["items"] != 2 {
+	if calls["fields"] != 2 || calls["items"] != 2 || calls["values-1"] != 1 || calls["values-2"] != 0 {
 		t.Fatalf("unexpected pagination: %v", calls)
 	}
 }

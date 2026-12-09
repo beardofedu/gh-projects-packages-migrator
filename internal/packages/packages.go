@@ -303,7 +303,24 @@ func checkedURL(raw string) (*url.URL, error) {
 func sameOrigin(a, b string) bool {
 	x, ex := url.Parse(a)
 	y, ey := url.Parse(b)
-	return ex == nil && ey == nil && strings.EqualFold(x.Scheme, y.Scheme) && strings.EqualFold(x.Host, y.Host)
+	if ex != nil || ey != nil || x.Hostname() == "" || y.Hostname() == "" ||
+		!strings.EqualFold(x.Scheme, y.Scheme) || !strings.EqualFold(x.Hostname(), y.Hostname()) {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		switch strings.ToLower(u.Scheme) {
+		case "https":
+			return "443"
+		case "http":
+			return "80"
+		default:
+			return ""
+		}
+	}
+	return port(x) == port(y)
 }
 
 func registryURL(ep Endpoint, pkg packageInfo) (string, error) {

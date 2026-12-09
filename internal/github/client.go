@@ -21,6 +21,15 @@ type Client struct {
 	HTTP  *http.Client
 }
 
+type graphQLError struct {
+	Message    string `json:"message"`
+	Type       string `json:"type"`
+	Extensions struct {
+		Code string `json:"code"`
+		Type string `json:"type"`
+	} `json:"extensions"`
+}
+
 // APIURLs accepts a hostname or an explicit REST API root.
 func APIURLs(host, api string) (rest, graphql string, err error) {
 	if api == "" {
@@ -89,25 +98,13 @@ func (c *Client) Do(ctx context.Context, query string, variables any, result any
 		if readErr != nil {
 			return fmt.Errorf("reading GraphQL response: %w", readErr)
 		}
-		if !mutation && attempt < 2 && (resp.StatusCode == 429 || (resp.StatusCode == 403 && (resp.Header.Get("Retry-After") != "" || resp.Header.Get("X-RateLimit-Remaining") == "0"))) {
-			delay := time.Second
-			if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
-				delay = time.Duration(seconds) * time.Second
-			} else if reset, err := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64); err == nil {
-				delay = time.Until(time.Unix(reset, 0)) + time.Second
+		httpRateLimited := resp.StatusCode == 429 || (resp.StatusCode == 403 && (resp.Header.Get("Retry-After") != "" || resp.Header.Get("X-RateLimit-Remaining") == "0"))
+		if !mutation && httpRateLimited {
+			retry, err := waitForRateLimitRetry(ctx, attempt, resp.Header)
+			if err != nil {
+				return err
 			}
-			if delay > time.Minute {
-				return fmt.Errorf("GitHub rate limit exceeded; retry after the rate limit resets")
-			}
-			if delay < 0 {
-				delay = time.Second
-			}
-			timer := time.NewTimer(delay)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return ctx.Err()
-			case <-timer.C:
+			if retry {
 				continue
 			}
 		}
@@ -116,20 +113,64 @@ func (c *Client) Do(ctx context.Context, query string, variables any, result any
 		}
 		var envelope struct {
 			Data   json.RawMessage `json:"data"`
-			Errors []struct {
-				Message string `json:"message"`
-			} `json:"errors"`
+			Errors []graphQLError  `json:"errors"`
 		}
 		if err := json.Unmarshal(data, &envelope); err != nil {
 			return fmt.Errorf("invalid GraphQL response: %w", err)
 		}
 		if len(envelope.Errors) > 0 {
+			if !mutation && graphQLRateLimited(envelope.Errors) {
+				retry, err := waitForRateLimitRetry(ctx, attempt, resp.Header)
+				if err != nil {
+					return err
+				}
+				if retry {
+					continue
+				}
+			}
 			return fmt.Errorf("GraphQL: %s", c.redact(envelope.Errors[0].Message))
 		}
 		if len(envelope.Data) == 0 || string(envelope.Data) == "null" {
 			return fmt.Errorf("GraphQL returned no data")
 		}
 		return json.Unmarshal(envelope.Data, result)
+	}
+}
+
+func graphQLRateLimited(errors []graphQLError) bool {
+	for _, gqlError := range errors {
+		if strings.EqualFold(gqlError.Type, "RATE_LIMITED") ||
+			strings.EqualFold(gqlError.Extensions.Code, "RATE_LIMITED") ||
+			strings.EqualFold(gqlError.Extensions.Type, "RATE_LIMITED") {
+			return true
+		}
+	}
+	return false
+}
+
+func waitForRateLimitRetry(ctx context.Context, attempt int, headers http.Header) (bool, error) {
+	if attempt >= 2 {
+		return false, nil
+	}
+	delay := time.Second
+	if seconds, err := strconv.Atoi(headers.Get("Retry-After")); err == nil {
+		delay = time.Duration(seconds) * time.Second
+	} else if reset, err := strconv.ParseInt(headers.Get("X-RateLimit-Reset"), 10, 64); err == nil {
+		delay = time.Until(time.Unix(reset, 0)) + time.Second
+	}
+	if delay > time.Minute {
+		return false, fmt.Errorf("GitHub rate limit exceeded; retry after the rate limit resets")
+	}
+	if delay < 0 {
+		delay = time.Second
+	}
+	timer := time.NewTimer(delay)
+	select {
+	case <-ctx.Done():
+		timer.Stop()
+		return false, ctx.Err()
+	case <-timer.C:
+		return true, nil
 	}
 }
 

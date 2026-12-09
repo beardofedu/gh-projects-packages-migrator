@@ -993,6 +993,50 @@ func TestUnsafeNuGetPublishResourceRejected(t *testing.T) {
 	}
 }
 
+func TestSameOriginDefaultPorts(t *testing.T) {
+	for _, test := range []struct {
+		a, b string
+		same bool
+	}{
+		{"https://registry.example/repo", "https://REGISTRY.example:443/other", true},
+		{"http://localhost:80/a", "http://LOCALHOST/b", true},
+		{"https://[::1]:443/a", "https://[::1]/b", true},
+		{"https://registry.example:444/a", "https://registry.example/b", false},
+		{"https://registry.example/a", "http://registry.example:443/b", false},
+		{"https://registry.example/a", "https://other.example:443/b", false},
+		{"https://registry.example:444/a", "https://registry.example:444/b", true},
+		{"not-a-url", "not-a-url", false},
+	} {
+		if got := sameOrigin(test.a, test.b); got != test.same {
+			t.Errorf("sameOrigin(%q, %q) = %v, want %v", test.a, test.b, got, test.same)
+		}
+		if got := sameOrigin(test.b, test.a); got != test.same {
+			t.Errorf("sameOrigin(%q, %q) = %v, want %v", test.b, test.a, got, test.same)
+		}
+	}
+	for _, resource := range []string{"https://registry.example/publish", "https://registry.example:443/download"} {
+		if _, err := resolveResource("https://registry.example:443/index.json", resource); err != nil {
+			t.Errorf("same-origin NuGet resource %q rejected: %v", resource, err)
+		}
+	}
+	if _, err := resolveResource("https://registry.example:443/index.json", "https://registry.example:444/publish"); err == nil {
+		t.Error("accepted a different-port NuGet resource")
+	}
+}
+
+func TestInventoryRejectsIdenticalRegistryDefaultPort(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveInventory(t, w, r, "maven", "widget", []versionInfo{{Name: "1.0.0"}})
+	}))
+	defer server.Close()
+	cfg := testConfig(server.URL, "maven")
+	cfg.Source.RegistryURL = "https://maven.pkg.github.com:443/org/repo"
+	cfg.Target.RegistryURL = "https://maven.pkg.github.com/org/repo"
+	if err := Run(context.Background(), cfg, io.Discard); err == nil || !strings.Contains(err.Error(), "registry locations are identical") {
+		t.Fatalf("identical Maven source and target were not rejected: %v", err)
+	}
+}
+
 func TestPublishErrorsDoNotExposeRemoteResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)

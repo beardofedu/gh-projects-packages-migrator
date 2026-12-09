@@ -70,7 +70,7 @@ func Export(ctx context.Context, c *github.Client, owner, kind string, number in
 				} `json:"items"`
 			} `json:"node"`
 		}
-		q := `query($id:ID!,$cursor:String) { node(id:$id) { ... on ProjectV2 { items(first:50,after:$cursor,archivedStates:[ARCHIVED,NOT_ARCHIVED]) { nodes { id isArchived content { ` + contentFragment + ` } } pageInfo { hasNextPage endCursor } } } } }`
+		q := `query($id:ID!,$cursor:String) { node(id:$id) { ... on ProjectV2 { items(first:50,after:$cursor,archivedStates:[ARCHIVED,NOT_ARCHIVED]) { nodes { id isArchived content { ` + contentFragment + ` } fieldValues(first:100) { nodes { ` + valueFragment + ` } pageInfo { hasNextPage endCursor } } } pageInfo { hasNextPage endCursor } } } } }`
 		if err := c.Do(ctx, q, map[string]any{"id": a.Project.ID, "cursor": cursor}, &r); err != nil {
 			return a, err
 		}
@@ -80,11 +80,19 @@ func Export(ctx context.Context, c *github.Client, owner, kind string, number in
 			} else if item.Content.Assignees.PageInfo.HasNextPage {
 				return a, fmt.Errorf("draft %q has more than 100 assignees; export refused to avoid truncation", item.Content.Title)
 			}
-			values, err := itemValues(ctx, c, item.ID)
-			if err != nil {
-				return a, err
+			if item.FieldValues.PageInfo.HasNextPage {
+				firstCursor := item.FieldValues.PageInfo.EndCursor
+				var cursor *string
+				if err := advance(&cursor, firstCursor); err != nil {
+					return a, err
+				}
+				values, err := itemValuesAfter(ctx, c, item.ID, cursor)
+				if err != nil {
+					return a, err
+				}
+				item.FieldValues.Nodes = append(item.FieldValues.Nodes, values...)
 			}
-			item.FieldValues.Nodes = values
+			item.FieldValues.PageInfo = PageInfo{}
 			a.Project.Items = append(a.Project.Items, item)
 		}
 		if !r.Node.Items.PageInfo.HasNextPage {
@@ -123,9 +131,8 @@ func fields(ctx context.Context, c *github.Client, id string) ([]Field, error) {
 	}
 }
 
-func itemValues(ctx context.Context, c *github.Client, id string) ([]Value, error) {
+func itemValuesAfter(ctx context.Context, c *github.Client, id string, cursor *string) ([]Value, error) {
 	var all []Value
-	var cursor *string
 	for {
 		var r struct {
 			Node struct {
