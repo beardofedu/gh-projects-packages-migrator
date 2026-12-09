@@ -15,9 +15,13 @@ import (
 func TestAPIURLs(t *testing.T) {
 	tests := []struct{ host, api, rest, graphql string }{
 		{"github.com", "", "https://api.github.com", "https://api.github.com/graphql"},
+		{"GitHub.COM", "", "https://api.github.com", "https://api.github.com/graphql"},
 		{"example.ghe.com", "", "https://api.example.ghe.com", "https://api.example.ghe.com/graphql"},
+		{"Acme.GHE.COM", "", "https://api.Acme.GHE.COM", "https://api.Acme.GHE.COM/graphql"},
 		{"git.example.com", "", "https://git.example.com/api/v3", "https://git.example.com/api/graphql"},
+		{"Git.Example.COM", "", "https://Git.Example.COM/api/v3", "https://Git.Example.COM/api/graphql"},
 		{"", "https://custom.example/api/v3/", "https://custom.example/api/v3", "https://custom.example/api/graphql"},
+		{"GitHub.COM", "https://Custom.Example/api/v3/", "https://Custom.Example/api/v3", "https://Custom.Example/api/graphql"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.host+tt.api, func(t *testing.T) {

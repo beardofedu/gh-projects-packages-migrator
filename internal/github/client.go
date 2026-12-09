@@ -38,9 +38,9 @@ func APIURLs(host, api string) (rest, graphql string, err error) {
 			host = "github.com"
 		}
 		switch {
-		case host == "github.com":
+		case strings.EqualFold(host, "github.com"):
 			api = "https://api.github.com"
-		case strings.HasSuffix(host, ".ghe.com"):
+		case strings.HasSuffix(strings.ToLower(host), ".ghe.com"):
 			api = "https://api." + host
 		default:
 			api = "https://" + host + "/api/v3"
