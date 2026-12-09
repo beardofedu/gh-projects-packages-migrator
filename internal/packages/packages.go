@@ -435,7 +435,7 @@ func (m *migrator) pages(ctx context.Context, base string, query url.Values, out
 			return fmt.Errorf("API returned HTTP %d", status)
 		}
 		var batch []json.RawMessage
-		if err := json.Unmarshal(data, &batch); err != nil || string(data) == "null" {
+		if err := json.Unmarshal(data, &batch); err != nil || batch == nil {
 			return errors.New("invalid API inventory JSON")
 		}
 		all = append(all, batch...)

@@ -192,6 +192,81 @@ func TestDryRunPaginatesPackagesAndVersions(t *testing.T) {
 	}
 }
 
+func TestInventoryRejectsNullPages(t *testing.T) {
+	for _, scope := range []string{"packages", "versions"} {
+		for _, page := range []string{"1", "2"} {
+			for _, body := range []string{"null", "null\n", " \t null \r\n"} {
+				t.Run(fmt.Sprintf("%s/page%s/%q", scope, page, body), func(t *testing.T) {
+					var writes atomic.Int32
+					server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						if r.Method != http.MethodGet {
+							writes.Add(1)
+							w.WriteHeader(http.StatusInternalServerError)
+							return
+						}
+						versions := strings.HasSuffix(r.URL.Path, "/versions")
+						isTarget := (scope == "versions") == versions
+						if isTarget && r.URL.Query().Get("page") == page {
+							_, _ = io.WriteString(w, body)
+							return
+						}
+						if versions {
+							batch := make([]versionInfo, 100)
+							for i := range batch {
+								batch[i].Name = fmt.Sprintf("1.0.%d", i)
+							}
+							_ = json.NewEncoder(w).Encode(batch)
+							return
+						}
+						batch := []packageInfo{{Name: "wanted", PackageType: "npm"}}
+						if scope == "packages" {
+							for i := 1; i < 100; i++ {
+								batch = append(batch, packageInfo{Name: fmt.Sprintf("other-%d", i), PackageType: "npm"})
+							}
+						}
+						_ = json.NewEncoder(w).Encode(batch)
+					}))
+					defer server.Close()
+					cfg := testConfig(server.URL, "npm")
+					cfg.Names = []string{"wanted"}
+					var out bytes.Buffer
+					err := Run(context.Background(), cfg, &out)
+					if err == nil || !strings.Contains(err.Error(), "invalid API inventory JSON") {
+						t.Fatalf("null %s page %s was not rejected: %v", scope, page, err)
+					}
+					if writes.Load() != 0 || strings.Contains(out.String(), "Migration completed.") {
+						t.Fatalf("invalid inventory allowed publication or completion: %s", out.String())
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestInventoryAcceptsEmptyPages(t *testing.T) {
+	for _, scope := range []string{"packages", "versions"} {
+		t.Run(scope, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if scope == "versions" && !strings.HasSuffix(r.URL.Path, "/versions") {
+					_, _ = io.WriteString(w, `[{"name":"wanted","package_type":"npm"}]`)
+					return
+				}
+				_, _ = io.WriteString(w, " \n[]\t")
+			}))
+			defer server.Close()
+			cfg := testConfig(server.URL, "npm")
+			cfg.Apply = false
+			var out bytes.Buffer
+			if err := Run(context.Background(), cfg, &out); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), "0 active version(s)") {
+				t.Fatalf("empty inventory was not reported: %s", out.String())
+			}
+		})
+	}
+}
+
 func TestValidationBeforeRequests(t *testing.T) {
 	for _, test := range []struct {
 		name   string
